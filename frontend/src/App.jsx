@@ -8,8 +8,12 @@ import Projects from './pages/Projects'
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [projects] = useState(initialProjects)
+  const [projects, setProjects] = useState(initialProjects)
   const [activePage, setActivePage] = useState('Dashboard')
+
+  const handleAddProject = (newProject) => {
+    setProjects((prev) => [newProject, ...prev])
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -37,6 +41,7 @@ export default function App() {
               projects={projects}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
+              onAddProject={handleAddProject}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">

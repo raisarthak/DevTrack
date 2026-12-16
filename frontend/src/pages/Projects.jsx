@@ -1,10 +1,14 @@
+import { useState } from 'react'
+import CreateProjectModal from '../components/CreateProjectModal'
 import ProjectCard from '../components/ProjectCard'
 
 export default function Projects({
   projects = [],
   searchQuery = '',
   onSearchChange,
+  onAddProject,
 }) {
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
   const filteredProjects = projects.filter(
     (project) =>
       project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -20,12 +24,31 @@ export default function Projects({
             Browse and track progress across all your active and completed
             projects.
           </p>
-        </div>
+          <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onAddProject={onAddProject}
+      />
+    </div>
 
-        <span className="self-start rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 sm:self-auto">
-          {filteredProjects.length} of {projects.length} projects
-        </span>
-      </div>
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+            {filteredProjects.length} of {projects.length} projects
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+          >
+            + Create Project
+          </button>
+        </div>
+        <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onAddProject={onAddProject}
+      />
+    </div>
 
       <div className="sm:hidden">
         <input
@@ -35,14 +58,24 @@ export default function Projects({
           placeholder="Search projects..."
           className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
         />
-      </div>
+        <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onAddProject={onAddProject}
+      />
+    </div>
 
       {filteredProjects.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredProjects.map((project) => (
             <ProjectCard key={project.id ?? project.name} {...project} />
           ))}
-        </div>
+          <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onAddProject={onAddProject}
+      />
+    </div>
       ) : (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="text-sm font-medium text-slate-700">
@@ -51,8 +84,18 @@ export default function Projects({
           <p className="mt-1 text-xs text-slate-400">
             Try searching with a different keyword.
           </p>
-        </div>
+          <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onAddProject={onAddProject}
+      />
+    </div>
       )}
+      <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onAddProject={onAddProject}
+      />
     </div>
   )
 }
