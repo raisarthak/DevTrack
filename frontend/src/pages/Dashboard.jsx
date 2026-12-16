@@ -24,35 +24,12 @@ const stats = [
   },
 ]
 
-const recentProjects = [
-  {
-    name: 'DevTrack Frontend',
-    category: 'React & Tailwind UI',
-    status: 'In Progress',
-    progress: 65,
-    tasksRemaining: 4,
-    updated: '2 hours ago',
-  },
-  {
-    name: 'API Gateway Service',
-    category: 'Backend Architecture',
-    status: 'In Progress',
-    progress: 40,
-    tasksRemaining: 7,
-    updated: 'Yesterday',
-  },
-  {
-    name: 'Portfolio Redesign',
-    category: 'Web Design',
-    status: 'Completed',
-    progress: 100,
-    tasksRemaining: 0,
-    updated: '3 days ago',
-  },
-]
-
-export default function Dashboard({ searchQuery = '', onSearchChange }) {
-  const filteredProjects = recentProjects.filter(
+export default function Dashboard({
+  projects = [],
+  searchQuery = '',
+  onSearchChange,
+}) {
+  const filteredProjects = projects.filter(
     (project) =>
       project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       project.category.toLowerCase().includes(searchQuery.toLowerCase())
@@ -98,7 +75,7 @@ export default function Dashboard({ searchQuery = '', onSearchChange }) {
             Recent Projects
           </h2>
           <span className="text-xs font-medium text-slate-400">
-            {filteredProjects.length} of {recentProjects.length} projects
+            {filteredProjects.length} of {projects.length} projects
           </span>
         </div>
 
