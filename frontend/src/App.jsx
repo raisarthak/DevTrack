@@ -3,6 +3,7 @@ import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import { initialProjects } from './data/initialProjects'
 import Dashboard from './pages/Dashboard'
+import Projects from './pages/Projects'
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -31,15 +32,19 @@ export default function App() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
             />
+          ) : activePage === 'Projects' ? (
+            <Projects
+              projects={projects}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+            />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <h2 className="text-lg font-semibold text-slate-800">
                 {activePage}
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {activePage === 'Projects'
-                  ? 'The Projects page will be implemented in Milestone 3.'
-                  : `${activePage} view coming soon.`}
+                {activePage} view coming soon.
               </p>
             </div>
           )}
