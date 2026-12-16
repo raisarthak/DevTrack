@@ -8,6 +8,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [projects] = useState(initialProjects)
+  const [activePage, setActivePage] = useState('Dashboard')
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -17,13 +18,31 @@ export default function App() {
         onSearchChange={setSearchQuery}
       />
       <div className="flex min-h-[calc(100vh-4rem)]">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <Sidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          activePage={activePage}
+          onNavigate={setActivePage}
+        />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <Dashboard
-            projects={projects}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-          />
+          {activePage === 'Dashboard' ? (
+            <Dashboard
+              projects={projects}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+            />
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <h2 className="text-lg font-semibold text-slate-800">
+                {activePage}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {activePage === 'Projects'
+                  ? 'The Projects page will be implemented in Milestone 3.'
+                  : `${activePage} view coming soon.`}
+              </p>
+            </div>
+          )}
         </main>
       </div>
     </div>

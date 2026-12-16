@@ -1,7 +1,6 @@
 const navItems = [
   {
     name: 'Dashboard',
-    active: true,
     icon: (
       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -15,7 +14,6 @@ const navItems = [
   },
   {
     name: 'Projects',
-    active: false,
     icon: (
       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -29,7 +27,6 @@ const navItems = [
   },
   {
     name: 'Tasks',
-    active: false,
     icon: (
       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -43,7 +40,6 @@ const navItems = [
   },
   {
     name: 'Time Tracker',
-    active: false,
     icon: (
       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -57,7 +53,6 @@ const navItems = [
   },
   {
     name: 'Settings',
-    active: false,
     icon: (
       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -77,7 +72,12 @@ const navItems = [
   },
 ]
 
-export default function Sidebar({ isOpen, onClose }) {
+export default function Sidebar({
+  isOpen,
+  onClose,
+  activePage = 'Dashboard',
+  onNavigate,
+}) {
   return (
     <>
       {isOpen && (
@@ -96,23 +96,29 @@ export default function Sidebar({ isOpen, onClose }) {
           <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Menu
           </p>
-          {navItems.map((item) => (
-            <button
-              key={item.name}
-              type="button"
-              onClick={onClose}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                item.active
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <span className={item.active ? 'text-indigo-600' : 'text-slate-400'}>
-                {item.icon}
-              </span>
-              {item.name}
-            </button>
-          ))}
+          {navItems.map((item) => {
+            const isActive = item.name === activePage
+            return (
+              <button
+                key={item.name}
+                type="button"
+                onClick={() => {
+                  onNavigate?.(item.name)
+                  onClose()
+                }}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className={isActive ? 'text-indigo-600' : 'text-slate-400'}>
+                  {item.icon}
+                </span>
+                {item.name}
+              </button>
+            )
+          })}
         </nav>
 
         <div className="border-t border-slate-100 p-4">
