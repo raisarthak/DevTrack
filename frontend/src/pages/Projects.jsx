@@ -7,6 +7,7 @@ export default function Projects({
   searchQuery = '',
   onSearchChange,
   onAddProject,
+  onSelectProject,
 }) {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const filteredProjects = projects.filter(
@@ -68,7 +69,11 @@ export default function Projects({
       {filteredProjects.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredProjects.map((project) => (
-            <ProjectCard key={project.id ?? project.name} {...project} />
+            <ProjectCard
+              key={project.id ?? project.name}
+              {...project}
+              onClick={() => onSelectProject?.(project)}
+            />
           ))}
           <CreateProjectModal
         isOpen={isCreateOpen}

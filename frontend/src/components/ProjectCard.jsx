@@ -11,11 +11,17 @@ export default function ProjectCard({
   progress,
   tasksRemaining,
   updated,
+  onClick,
 }) {
   const badgeStyle = statusStyles[status] || 'bg-slate-100 text-slate-700'
 
   return (
-    <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md">
+    <div
+      onClick={onClick}
+      className={`flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-md ${
+        onClick ? 'cursor-pointer' : ''
+      }`}
+    >
       <div>
         <div className="flex items-start justify-between gap-3">
           <div>

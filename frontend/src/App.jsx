@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Navbar from './components/Navbar'
+import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
 import { initialProjects } from './data/initialProjects'
 import Dashboard from './pages/Dashboard'
@@ -10,6 +11,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [projects, setProjects] = useState(initialProjects)
   const [activePage, setActivePage] = useState('Dashboard')
+  const [selectedProject, setSelectedProject] = useState(null)
 
   const handleAddProject = (newProject) => {
     setProjects((prev) => [newProject, ...prev])
@@ -35,6 +37,7 @@ export default function App() {
               projects={projects}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
+              onSelectProject={setSelectedProject}
             />
           ) : activePage === 'Projects' ? (
             <Projects
@@ -42,6 +45,7 @@ export default function App() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               onAddProject={handleAddProject}
+              onSelectProject={setSelectedProject}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
@@ -55,6 +59,10 @@ export default function App() {
           )}
         </main>
       </div>
+      <ProjectDetailsModal
+        project={selectedProject}
+        onClose={() => setSelectedProject(null)}
+      />
     </div>
   )
 }

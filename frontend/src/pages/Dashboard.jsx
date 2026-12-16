@@ -28,6 +28,7 @@ export default function Dashboard({
   projects = [],
   searchQuery = '',
   onSearchChange,
+  onSelectProject,
 }) {
   const filteredProjects = projects.filter(
     (project) =>
@@ -82,7 +83,11 @@ export default function Dashboard({
         {filteredProjects.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredProjects.map((project) => (
-              <ProjectCard key={project.name} {...project} />
+              <ProjectCard
+                key={project.id ?? project.name}
+                {...project}
+                onClick={() => onSelectProject?.(project)}
+              />
             ))}
           </div>
         ) : (
