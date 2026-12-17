@@ -11,6 +11,7 @@ export default function Tasks({
   onAddTask,
   onUpdateTask,
   onEditTask,
+  onDeleteTask,
 }) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
@@ -153,6 +154,10 @@ export default function Tasks({
         projects={projects}
         onClose={() => setSelectedTask(null)}
         onEdit={(task) => setEditingTask(task)}
+        onDeleteTask={(taskId) => {
+          onDeleteTask?.(taskId)
+          setSelectedTask(null)
+        }}
       />
 
       <EditTaskModal

@@ -38,6 +38,10 @@ export default function App() {
     )
   }
 
+  const handleDeleteTask = (taskId) => {
+    setTasks((prev) => prev.filter((task) => task.id !== taskId))
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar
@@ -76,6 +80,7 @@ export default function App() {
               onAddTask={handleAddTask}
               onUpdateTask={handleUpdateTask}
               onEditTask={handleEditTask}
+              onDeleteTask={handleDeleteTask}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">

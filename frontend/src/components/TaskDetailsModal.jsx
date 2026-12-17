@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const priorityStyles = {
   High: 'bg-red-50 text-red-700',
   Medium: 'bg-amber-50 text-amber-700',
@@ -15,8 +17,16 @@ export default function TaskDetailsModal({
   projects = [],
   onClose,
   onEdit,
+  onDeleteTask,
 }) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+
   if (!task) return null
+
+  const handleClose = () => {
+    setShowDeleteConfirm(false)
+    onClose()
+  }
 
   const associatedProject = projects.find(
     (project) => String(project.id) === String(task.projectId)
@@ -57,7 +67,7 @@ export default function TaskDetailsModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             aria-label="Close modal"
           >
@@ -103,7 +113,47 @@ export default function TaskDetailsModal({
           </div>
         </div>
 
+        {showDeleteConfirm && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+            <p className="text-sm font-medium text-red-800">
+              Are you sure you want to delete this task?
+            </p>
+            <p className="mt-1 text-xs text-red-600">
+              This action cannot be undone.
+            </p>
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteTask?.(task.id)
+                  setShowDeleteConfirm(false)
+                  onClose()
+                }}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
+          {onDeleteTask && !showDeleteConfirm && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="mr-auto rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Delete
+            </button>
+          )}
           {onEdit && (
             <button
               type="button"
@@ -115,7 +165,7 @@ export default function TaskDetailsModal({
           )}
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
           >
             Close
