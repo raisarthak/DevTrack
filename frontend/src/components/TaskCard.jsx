@@ -10,7 +10,7 @@ const statusStyles = {
   'To Do': 'bg-slate-100 text-slate-600',
 }
 
-export default function TaskCard({ task }) {
+export default function TaskCard({ task, onUpdateTask }) {
   if (!task) return null
 
   const priorityBadge =
@@ -36,11 +36,20 @@ export default function TaskCard({ task }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge}`}
+        <select
+          value={task.status}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            e.stopPropagation()
+            onUpdateTask?.(task.id, e.target.value)
+          }}
+          aria-label={`Status for ${task.title}`}
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium focus:outline-none ${statusBadge}`}
         >
-          {task.status}
-        </span>
+          <option value="To Do">To Do</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Completed">Completed</option>
+        </select>
 
         <div className="flex items-center gap-1.5 text-xs text-slate-500">
           <svg

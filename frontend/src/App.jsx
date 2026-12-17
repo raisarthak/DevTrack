@@ -24,6 +24,14 @@ export default function App() {
     setTasks((prev) => [newTask, ...prev])
   }
 
+  const handleUpdateTask = (taskId, updatedStatus) => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === taskId ? { ...task, status: updatedStatus } : task
+      )
+    )
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar
@@ -58,7 +66,9 @@ export default function App() {
             <Tasks
               tasks={tasks}
               projects={projects}
+              searchQuery={searchQuery}
               onAddTask={handleAddTask}
+              onUpdateTask={handleUpdateTask}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
