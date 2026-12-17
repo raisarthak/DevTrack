@@ -19,6 +19,7 @@ export default function Tasks({
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [priorityFilter, setPriorityFilter] = useState('All Priorities')
   const [projectFilter, setProjectFilter] = useState('All Projects')
+  const [sortBy, setSortBy] = useState('default')
 
   const handleClearFilters = () => {
     setStatusFilter('All Statuses')
@@ -40,6 +41,37 @@ export default function Tasks({
       String(task.projectId) === projectFilter
 
     return matchesSearch && matchesStatus && matchesPriority && matchesProject
+  })
+
+  const priorityRank = { High: 3, Medium: 2, Low: 1 }
+
+  const sortedTasks = [...filteredTasks].sort((a, b) => {
+    if (sortBy === 'dueDateAsc' || sortBy === 'dueDateDesc') {
+      if (!a.dueDate && !b.dueDate) return 0
+      if (!a.dueDate) return 1
+      if (!b.dueDate) return -1
+      return sortBy === 'dueDateAsc'
+        ? a.dueDate.localeCompare(b.dueDate)
+        : b.dueDate.localeCompare(a.dueDate)
+    }
+
+    if (sortBy === 'priorityDesc') {
+      return (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0)
+    }
+
+    if (sortBy === 'priorityAsc') {
+      return (priorityRank[a.priority] || 0) - (priorityRank[b.priority] || 0)
+    }
+
+    if (sortBy === 'titleAsc') {
+      return a.title.localeCompare(b.title)
+    }
+
+    if (sortBy === 'titleDesc') {
+      return b.title.localeCompare(a.title)
+    }
+
+    return 0
   })
 
   return (
@@ -106,6 +138,21 @@ export default function Tasks({
           ))}
         </select>
 
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          aria-label="Sort tasks"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+        >
+          <option value="default">Default Order</option>
+          <option value="dueDateAsc">Due Date: Earliest First</option>
+          <option value="dueDateDesc">Due Date: Latest First</option>
+          <option value="priorityDesc">Priority: High to Low</option>
+          <option value="priorityAsc">Priority: Low to High</option>
+          <option value="titleAsc">Title: A to Z</option>
+          <option value="titleDesc">Title: Z to A</option>
+        </select>
+
         <button
           type="button"
           onClick={handleClearFilters}
@@ -115,9 +162,9 @@ export default function Tasks({
         </button>
       </div>
 
-      {filteredTasks.length > 0 ? (
+      {sortedTasks.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filteredTasks.map((task) => (
+          {sortedTasks.map((task) => (
             <div
               key={task.id}
               onClick={() => setSelectedTask(task)}
