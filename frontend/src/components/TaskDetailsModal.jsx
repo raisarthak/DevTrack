@@ -10,7 +10,12 @@ const statusStyles = {
   'To Do': 'bg-slate-100 text-slate-600',
 }
 
-export default function TaskDetailsModal({ task, projects = [], onClose }) {
+export default function TaskDetailsModal({
+  task,
+  projects = [],
+  onClose,
+  onEdit,
+}) {
   if (!task) return null
 
   const associatedProject = projects.find(
@@ -98,7 +103,16 @@ export default function TaskDetailsModal({ task, projects = [], onClose }) {
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
+        <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(task)}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Edit
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

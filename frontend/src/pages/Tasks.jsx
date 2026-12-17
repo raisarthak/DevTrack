@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import CreateTaskModal from '../components/CreateTaskModal'
+import EditTaskModal from '../components/EditTaskModal'
 import TaskCard from '../components/TaskCard'
 import TaskDetailsModal from '../components/TaskDetailsModal'
 
@@ -9,9 +10,11 @@ export default function Tasks({
   searchQuery = '',
   onAddTask,
   onUpdateTask,
+  onEditTask,
 }) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
+  const [editingTask, setEditingTask] = useState(null)
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [priorityFilter, setPriorityFilter] = useState('All Priorities')
   const [projectFilter, setProjectFilter] = useState('All Projects')
@@ -149,6 +152,19 @@ export default function Tasks({
         task={selectedTask}
         projects={projects}
         onClose={() => setSelectedTask(null)}
+        onEdit={(task) => setEditingTask(task)}
+      />
+
+      <EditTaskModal
+        isOpen={Boolean(editingTask)}
+        task={editingTask}
+        onClose={() => setEditingTask(null)}
+        onSaveTask={(updatedTask) => {
+          onEditTask?.(updatedTask)
+          setSelectedTask(updatedTask)
+          setEditingTask(null)
+        }}
+        projects={projects}
       />
     </div>
   )
