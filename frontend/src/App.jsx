@@ -6,6 +6,7 @@ import { initialProjects } from './data/initialProjects'
 import { initialTasks } from './data/initialTasks'
 import Dashboard from './pages/Dashboard'
 import Projects from './pages/Projects'
+import Tasks from './pages/Tasks'
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -53,6 +54,8 @@ export default function App() {
               onAddProject={handleAddProject}
               onSelectProject={setSelectedProject}
             />
+          ) : activePage === 'Tasks' ? (
+            <Tasks tasks={tasks} projects={projects} />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <h2 className="text-lg font-semibold text-slate-800">
