@@ -55,7 +55,11 @@ export default function App() {
               onSelectProject={setSelectedProject}
             />
           ) : activePage === 'Tasks' ? (
-            <Tasks tasks={tasks} projects={projects} />
+            <Tasks
+              tasks={tasks}
+              projects={projects}
+              onAddTask={handleAddTask}
+            />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <h2 className="text-lg font-semibold text-slate-800">
