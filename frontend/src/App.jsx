@@ -3,6 +3,7 @@ import Navbar from './components/Navbar'
 import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
 import { initialProjects } from './data/initialProjects'
+import { initialTasks } from './data/initialTasks'
 import Dashboard from './pages/Dashboard'
 import Projects from './pages/Projects'
 
@@ -10,11 +11,16 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [projects, setProjects] = useState(initialProjects)
+  const [tasks, setTasks] = useState(initialTasks)
   const [activePage, setActivePage] = useState('Dashboard')
   const [selectedProject, setSelectedProject] = useState(null)
 
   const handleAddProject = (newProject) => {
     setProjects((prev) => [newProject, ...prev])
+  }
+
+  const handleAddTask = (newTask) => {
+    setTasks((prev) => [newTask, ...prev])
   }
 
   return (
