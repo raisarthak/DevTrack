@@ -77,6 +77,7 @@ export default function App() {
               tasks={tasks}
               projects={projects}
               searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
               onAddTask={handleAddTask}
               onUpdateTask={handleUpdateTask}
               onEditTask={handleEditTask}

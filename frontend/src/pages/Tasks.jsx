@@ -8,6 +8,7 @@ export default function Tasks({
   tasks = [],
   projects = [],
   searchQuery = '',
+  onSearchChange,
   onAddTask,
   onUpdateTask,
   onEditTask,
@@ -97,6 +98,16 @@ export default function Tasks({
             + Create Task
           </button>
         </div>
+      </div>
+
+      <div className="sm:hidden">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchChange?.(e.target.value)}
+          placeholder="Search tasks..."
+          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
+        />
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center">

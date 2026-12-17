@@ -39,7 +39,7 @@ export default function TaskDetailsModal({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +144,7 @@ export default function TaskDetailsModal({
           </div>
         )}
 
-        <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
+        <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
           {onDeleteTask && !showDeleteConfirm && (
             <button
               type="button"
