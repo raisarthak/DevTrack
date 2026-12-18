@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Navbar from './components/Navbar'
 import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
@@ -8,13 +8,44 @@ import Dashboard from './pages/Dashboard'
 import Projects from './pages/Projects'
 import Tasks from './pages/Tasks'
 
+const loadFromStorage = (key, fallback) => {
+  try {
+    const saved = localStorage.getItem(key)
+    if (!saved) return fallback
+    const parsed = JSON.parse(saved)
+    return Array.isArray(parsed) ? parsed : fallback
+  } catch {
+    return fallback
+  }
+}
+
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [projects, setProjects] = useState(initialProjects)
-  const [tasks, setTasks] = useState(initialTasks)
+  const [projects, setProjects] = useState(() =>
+    loadFromStorage('devtrack_projects', initialProjects)
+  )
+  const [tasks, setTasks] = useState(() =>
+    loadFromStorage('devtrack_tasks', initialTasks)
+  )
   const [activePage, setActivePage] = useState('Dashboard')
   const [selectedProject, setSelectedProject] = useState(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devtrack_projects', JSON.stringify(projects))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [projects])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devtrack_tasks', JSON.stringify(tasks))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [tasks])
 
   const handleAddProject = (newProject) => {
     setProjects((prev) => [newProject, ...prev])
