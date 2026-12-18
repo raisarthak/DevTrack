@@ -91,6 +91,7 @@ export default function App() {
           {activePage === 'Dashboard' ? (
             <Dashboard
               projects={projects}
+              tasks={tasks}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               onSelectProject={setSelectedProject}

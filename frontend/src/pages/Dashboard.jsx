@@ -1,35 +1,46 @@
 import ProjectCard from '../components/ProjectCard'
 import StatCard from '../components/StatCard'
 
-const stats = [
-  {
-    title: 'Total Projects',
-    value: 6,
-    subtitle: '2 updated today',
-  },
-  {
-    title: 'Active Tasks',
-    value: 14,
-    subtitle: '5 due this week',
-  },
-  {
-    title: 'Completed Tasks',
-    value: 32,
-    subtitle: 'Last 7 days',
-  },
-  {
-    title: 'Pending Tasks',
-    value: 8,
-    subtitle: 'Waiting for review',
-  },
-]
-
 export default function Dashboard({
   projects = [],
+  tasks = [],
   searchQuery = '',
   onSearchChange,
   onSelectProject,
 }) {
+  const totalProjects = projects.length
+  const totalTasks = tasks.length
+  const completedTasks = tasks.filter((t) => t.status === 'Completed').length
+  const pendingTasks = tasks.filter((t) => t.status === 'To Do').length
+  const inProgressTasks = tasks.filter((t) => t.status === 'In Progress').length
+
+  const stats = [
+    {
+      title: 'Total Projects',
+      value: totalProjects,
+      subtitle: 'Across workspace',
+    },
+    {
+      title: 'Total Tasks',
+      value: totalTasks,
+      subtitle: 'All tracked tasks',
+    },
+    {
+      title: 'Completed Tasks',
+      value: completedTasks,
+      subtitle: 'Finished',
+    },
+    {
+      title: 'Pending Tasks',
+      value: pendingTasks,
+      subtitle: 'To Do',
+    },
+    {
+      title: 'In-Progress Tasks',
+      value: inProgressTasks,
+      subtitle: 'Currently active',
+    },
+  ]
   const filteredProjects = projects.filter(
     (project) =>
       project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -59,7 +70,7 @@ export default function Dashboard({
         </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((stat) => (
           <StatCard
             key={stat.title}
