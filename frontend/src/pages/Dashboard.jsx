@@ -1,6 +1,18 @@
 import ProjectCard from '../components/ProjectCard'
 import StatCard from '../components/StatCard'
 
+const priorityStyles = {
+  High: 'bg-red-50 text-red-700',
+  Medium: 'bg-amber-50 text-amber-700',
+  Low: 'bg-slate-100 text-slate-700',
+}
+
+const statusStyles = {
+  Completed: 'bg-emerald-50 text-emerald-700',
+  'In Progress': 'bg-indigo-50 text-indigo-700',
+  'To Do': 'bg-slate-100 text-slate-600',
+}
+
 export default function Dashboard({
   projects = [],
   tasks = [],
@@ -41,6 +53,34 @@ export default function Dashboard({
       subtitle: 'Currently active',
     },
   ]
+  const getPercentage = (count) =>
+    totalTasks === 0 ? 0 : Math.round((count / totalTasks) * 100)
+
+  const statusOverview = [
+    {
+      label: 'To Do',
+      count: pendingTasks,
+      percentage: getPercentage(pendingTasks),
+      barColor: 'bg-slate-500',
+    },
+    {
+      label: 'In Progress',
+      count: inProgressTasks,
+      percentage: getPercentage(inProgressTasks),
+      barColor: 'bg-indigo-600',
+    },
+    {
+      label: 'Completed',
+      count: completedTasks,
+      percentage: getPercentage(completedTasks),
+      barColor: 'bg-emerald-500',
+    },
+  ]
+
+  const recentTasks = [...tasks]
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, 3)
+
   const filteredProjects = projects.filter(
     (project) =>
       project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -79,6 +119,90 @@ export default function Dashboard({
             subtitle={stat.subtitle}
           />
         ))}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Task Status Overview
+          </h2>
+          <span className="text-xs font-medium text-slate-400">
+            {totalTasks} {totalTasks === 1 ? 'task' : 'tasks'} total
+          </span>
+        </div>
+
+        <div className="space-y-4">
+          {statusOverview.map((item) => (
+            <div key={item.label}>
+              <div className="mb-1.5 flex items-center justify-between text-sm">
+                <span className="font-medium text-slate-700">{item.label}</span>
+                <span className="text-xs font-medium text-slate-500">
+                  {item.count} ({item.percentage}%)
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${item.barColor}`}
+                  style={{ width: `${item.percentage}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-slate-900">Recent Tasks</h2>
+          <span className="text-xs font-medium text-slate-400">
+            Latest {recentTasks.length} of {totalTasks}
+          </span>
+        </div>
+
+        {recentTasks.length > 0 ? (
+          <div className="divide-y divide-slate-100">
+            {recentTasks.map((task) => {
+              const priorityBadge =
+                priorityStyles[task.priority] || 'bg-slate-100 text-slate-700'
+              const statusBadge =
+                statusStyles[task.status] || 'bg-slate-100 text-slate-600'
+
+              return (
+                <div
+                  key={task.id}
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="font-medium text-slate-800">{task.title}</p>
+                    <p className="text-xs text-slate-400">
+                      {task.dueDate ? `Due ${task.dueDate}` : 'No due date'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${priorityBadge}`}
+                    >
+                      {task.priority}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge}`}
+                    >
+                      {task.status}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center">
+            <p className="text-sm font-medium text-slate-700">No tasks yet</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Create a task on the Tasks page to see it here.
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="space-y-4">
