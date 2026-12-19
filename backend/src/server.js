@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import projectsRoutes from './routes/projectsRoutes.js'
 
 const app = express()
 const PORT = process.env.PORT || 5000
@@ -17,6 +18,8 @@ app.get('/api/health', (req, res) => {
     message: 'DevTrack backend is running!',
   })
 })
+
+app.use('/api/projects', projectsRoutes)
 
 app.use((req, res) => {
   res.status(404).json({
