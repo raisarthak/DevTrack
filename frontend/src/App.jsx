@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Navbar from './components/Navbar'
 import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
@@ -19,17 +19,57 @@ const loadFromStorage = (key, fallback) => {
   }
 }
 
+const hasValidStoredProjects = () => {
+  try {
+    const saved = localStorage.getItem('devtrack_projects')
+    if (!saved) return false
+    const parsed = JSON.parse(saved)
+    return Array.isArray(parsed) && parsed.length > 0
+  } catch {
+    return false
+  }
+}
+
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const hadStoredProjects = useRef(hasValidStoredProjects())
   const [projects, setProjects] = useState(() =>
     loadFromStorage('devtrack_projects', initialProjects)
   )
+  const [projectsLoading, setProjectsLoading] = useState(true)
+  const [projectsError, setProjectsError] = useState(null)
   const [tasks, setTasks] = useState(() =>
     loadFromStorage('devtrack_tasks', initialTasks)
   )
   const [activePage, setActivePage] = useState('Dashboard')
   const [selectedProject, setSelectedProject] = useState(null)
+
+  useEffect(() => {
+    const fetchProjects = async () => {
+      try {
+        const response = await fetch('http://localhost:5000/api/projects')
+        if (!response.ok) {
+          throw new Error(`HTTP error: ${response.status}`)
+        }
+        const result = await response.json()
+        if (
+          result.success &&
+          Array.isArray(result.data) &&
+          result.data.length > 0 &&
+          !hadStoredProjects.current
+        ) {
+          setProjects(result.data)
+        }
+      } catch (err) {
+        setProjectsError(err.message)
+      } finally {
+        setProjectsLoading(false)
+      }
+    }
+
+    fetchProjects()
+  }, [])
 
   useEffect(() => {
     try {
