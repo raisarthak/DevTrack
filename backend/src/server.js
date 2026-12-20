@@ -1,6 +1,7 @@
 import cors from 'cors'
 import express from 'express'
 import projectsRoutes from './routes/projectsRoutes.js'
+import tasksRoutes from './routes/tasksRoutes.js'
 
 const app = express()
 const PORT = process.env.PORT || 5000
@@ -20,6 +21,7 @@ app.get('/api/health', (req, res) => {
 })
 
 app.use('/api/projects', projectsRoutes)
+app.use('/api/tasks', tasksRoutes)
 
 app.use((req, res) => {
   res.status(404).json({
