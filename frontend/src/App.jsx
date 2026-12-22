@@ -35,7 +35,6 @@ const hasValidStoredData = (key) => {
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const hadStoredProjects = useRef(hasValidStoredData('devtrack_projects'))
   const hadStoredTasks = useRef(hasValidStoredData('devtrack_tasks'))
   const [projects, setProjects] = useState(() =>
     loadFromStorage('devtrack_projects', initialProjects)
@@ -58,12 +57,7 @@ export default function App() {
           throw new Error(`HTTP error: ${response.status}`)
         }
         const result = await response.json()
-        if (
-          result.success &&
-          Array.isArray(result.data) &&
-          result.data.length > 0 &&
-          !hadStoredProjects.current
-        ) {
+        if (result.success && Array.isArray(result.data)) {
           setProjects(result.data)
         }
       } catch (err) {
