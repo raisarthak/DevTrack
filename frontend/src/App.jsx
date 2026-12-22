@@ -53,14 +53,20 @@ export default function App() {
       try {
         const response = await fetch(`${API_BASE_URL}/projects`)
         if (!response.ok) {
-          throw new Error(`HTTP error: ${response.status}`)
+          throw new Error('Unable to load projects from the server.')
         }
         const result = await response.json()
-        if (result.success && Array.isArray(result.data)) {
-          setProjects(result.data)
+        if (!result.success || !Array.isArray(result.data)) {
+          throw new Error('Received an unexpected response from the server.')
         }
+        setProjects(result.data)
+        setProjectsError(null)
       } catch (err) {
-        setProjectsError(err.message)
+        setProjectsError(
+          err.message === 'Failed to fetch'
+            ? 'Backend is offline. Showing locally cached projects.'
+            : err.message
+        )
       } finally {
         setProjectsLoading(false)
       }
@@ -70,14 +76,20 @@ export default function App() {
       try {
         const response = await fetch(`${API_BASE_URL}/tasks`)
         if (!response.ok) {
-          throw new Error(`HTTP error: ${response.status}`)
+          throw new Error('Unable to load tasks from the server.')
         }
         const result = await response.json()
-        if (result.success && Array.isArray(result.data)) {
-          setTasks(result.data)
+        if (!result.success || !Array.isArray(result.data)) {
+          throw new Error('Received an unexpected response from the server.')
         }
+        setTasks(result.data)
+        setTasksError(null)
       } catch (err) {
-        setTasksError(err.message)
+        setTasksError(
+          err.message === 'Failed to fetch'
+            ? 'Backend is offline. Showing locally cached tasks.'
+            : err.message
+        )
       } finally {
         setTasksLoading(false)
       }
@@ -233,6 +245,29 @@ export default function App() {
           onNavigate={setActivePage}
         />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {(projectsLoading || tasksLoading) && (
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-600" />
+              Syncing latest data from server...
+            </div>
+          )}
+
+          {(projectsError || tasksError) && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800">
+              <span>{projectsError || tasksError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setProjectsError(null)
+                  setTasksError(null)
+                }}
+                className="shrink-0 text-amber-700 underline hover:text-amber-900"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {activePage === 'Dashboard' ? (
             <Dashboard
               projects={projects}
