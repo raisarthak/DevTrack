@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Navbar from './components/Navbar'
 import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
@@ -35,7 +35,6 @@ const hasValidStoredData = (key) => {
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const hadStoredTasks = useRef(hasValidStoredData('devtrack_tasks'))
   const [projects, setProjects] = useState(() =>
     loadFromStorage('devtrack_projects', initialProjects)
   )
@@ -74,12 +73,7 @@ export default function App() {
           throw new Error(`HTTP error: ${response.status}`)
         }
         const result = await response.json()
-        if (
-          result.success &&
-          Array.isArray(result.data) &&
-          result.data.length > 0 &&
-          !hadStoredTasks.current
-        ) {
+        if (result.success && Array.isArray(result.data)) {
           setTasks(result.data)
         }
       } catch (err) {
