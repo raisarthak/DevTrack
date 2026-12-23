@@ -6,7 +6,7 @@ import {
   isValidUUID,
 } from '../utils/validation.js'
 
-export const getProjects = async (req, res) => {
+export const getProjects = async (req, res, next) => {
   try {
     const result = await pool.query(`
       SELECT
@@ -26,20 +26,18 @@ export const getProjects = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      message: 'Projects fetched successfully.',
       count: result.rows.length,
       data: result.rows,
     })
-  } catch {
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to fetch projects.',
-    })
+  } catch (error) {
+    return next(error)
   }
 }
 
 const VALID_STATUSES = ['In Progress', 'Completed', 'On Hold']
 
-export const createProject = async (req, res) => {
+export const createProject = async (req, res, next) => {
   const {
     name,
     description = '',
@@ -129,24 +127,15 @@ export const createProject = async (req, res) => {
 
     return res.status(201).json({
       success: true,
+      message: 'Project created successfully.',
       data: result.rows[0],
     })
   } catch (error) {
-    if (['22P02', '22007', '22008', '23514'].includes(error.code)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid project data provided.',
-      })
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to create project.',
-    })
+    return next(error)
   }
 }
 
-export const updateProject = async (req, res) => {
+export const updateProject = async (req, res, next) => {
   if (!isValidUUID(req.params.id)) {
     return res.status(400).json({
       success: false,
@@ -306,24 +295,15 @@ export const updateProject = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      message: 'Project updated successfully.',
       data: result.rows[0],
     })
   } catch (error) {
-    if (['22P02', '22007', '22008', '23514'].includes(error.code)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid project ID or data provided.',
-      })
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to update project.',
-    })
+    return next(error)
   }
 }
 
-export const deleteProject = async (req, res) => {
+export const deleteProject = async (req, res, next) => {
   if (!isValidUUID(req.params.id)) {
     return res.status(400).json({
       success: false,
@@ -346,26 +326,18 @@ export const deleteProject = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Project deleted successfully',
+      message: 'Project deleted successfully.',
+      data: null,
     })
   } catch (error) {
-    if (error.code === '22P02') {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid project ID.',
-      })
-    }
-
     if (error.code === '23503') {
       return res.status(409).json({
         success: false,
         message: 'Cannot delete project because it still has associated tasks.',
+        data: null,
       })
     }
 
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to delete project.',
-    })
+    return next(error)
   }
 }

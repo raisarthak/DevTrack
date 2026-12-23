@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import { errorHandler } from './middleware/errorHandler.js'
 import projectsRoutes from './routes/projectsRoutes.js'
 import tasksRoutes from './routes/tasksRoutes.js'
 
@@ -27,8 +28,11 @@ app.use((req, res) => {
   res.status(404).json({
     success: false,
     message: 'Route not found',
+    data: null,
   })
 })
+
+app.use(errorHandler)
 
 app.listen(PORT, () => {
   console.log(`DevTrack backend running on http://localhost:${PORT}`)

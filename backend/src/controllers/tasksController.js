@@ -10,7 +10,7 @@ import {
 const VALID_PRIORITIES = ['Low', 'Medium', 'High']
 const VALID_STATUSES = ['To Do', 'In Progress', 'Completed']
 
-export const getTasks = async (req, res) => {
+export const getTasks = async (req, res, next) => {
   try {
     const result = await pool.query(`
       SELECT
@@ -28,18 +28,16 @@ export const getTasks = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      message: 'Tasks fetched successfully.',
       count: result.rows.length,
       data: result.rows,
     })
-  } catch {
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to fetch tasks.',
-    })
+  } catch (error) {
+    return next(error)
   }
 }
 
-export const createTask = async (req, res) => {
+export const createTask = async (req, res, next) => {
   const {
     title,
     description = '',
@@ -130,24 +128,15 @@ export const createTask = async (req, res) => {
 
     return res.status(201).json({
       success: true,
+      message: 'Task created successfully.',
       data: result.rows[0],
     })
   } catch (error) {
-    if (['22P02', '22007', '22008', '23503', '23514'].includes(error.code)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid task data or projectId provided.',
-      })
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to create task.',
-    })
+    return next(error)
   }
 }
 
-export const updateTask = async (req, res) => {
+export const updateTask = async (req, res, next) => {
   if (!isValidUUID(req.params.id)) {
     return res.status(400).json({
       success: false,
@@ -279,24 +268,15 @@ export const updateTask = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      message: 'Task updated successfully.',
       data: result.rows[0],
     })
   } catch (error) {
-    if (['22P02', '22007', '22008', '23503', '23514'].includes(error.code)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid task ID or data provided.',
-      })
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to update task.',
-    })
+    return next(error)
   }
 }
 
-export const deleteTask = async (req, res) => {
+export const deleteTask = async (req, res, next) => {
   if (!isValidUUID(req.params.id)) {
     return res.status(400).json({
       success: false,
@@ -319,19 +299,10 @@ export const deleteTask = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Task deleted successfully',
+      message: 'Task deleted successfully.',
+      data: null,
     })
   } catch (error) {
-    if (error.code === '22P02') {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid task ID.',
-      })
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to delete task.',
-    })
+    return next(error)
   }
 }
