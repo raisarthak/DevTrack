@@ -26,7 +26,18 @@ async function request(endpoint, options = {}) {
   const result = await response.json().catch(() => null)
 
   if (!response.ok || !result?.success) {
-    throw new Error(result?.message || `HTTP error: ${response.status}`)
+    const fallbackMessage =
+      response.status >= 500
+        ? 'A server error occurred. Please try again later.'
+        : response.status === 404
+          ? 'The requested resource was not found.'
+          : response.status === 409
+            ? 'This action conflicts with existing data.'
+            : `Request failed (${response.status}).`
+
+    const apiError = new Error(result?.message || fallbackMessage)
+    apiError.status = response.status
+    throw apiError
   }
 
   return result
