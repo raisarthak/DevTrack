@@ -1,10 +1,14 @@
 import { pool } from '../config/db.js'
 import { projects } from '../data/projects.js'
 import { tasks } from '../data/tasks.js'
+import {
+  isNonEmptyString,
+  isValidDate,
+  isValidUUID,
+} from '../utils/validation.js'
 
 const VALID_PRIORITIES = ['Low', 'Medium', 'High']
 const VALID_STATUSES = ['To Do', 'In Progress', 'Completed']
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
 export const getTasks = async (req, res) => {
   try {
@@ -45,10 +49,17 @@ export const createTask = async (req, res) => {
     dueDate,
   } = req.body
 
-  if (!title?.trim() || projectId === undefined || projectId === null || projectId === '' || !dueDate) {
+  if (!isNonEmptyString(title) || !projectId || !dueDate) {
     return res.status(400).json({
       success: false,
       message: 'title, projectId, and dueDate are required.',
+    })
+  }
+
+  if (!isValidUUID(String(projectId))) {
+    return res.status(400).json({
+      success: false,
+      message: 'projectId must be a valid UUID.',
     })
   }
 
@@ -66,7 +77,7 @@ export const createTask = async (req, res) => {
     })
   }
 
-  if (!DATE_REGEX.test(String(dueDate))) {
+  if (!isValidDate(dueDate)) {
     return res.status(400).json({
       success: false,
       message: 'dueDate must be a valid YYYY-MM-DD date.',
@@ -137,6 +148,13 @@ export const createTask = async (req, res) => {
 }
 
 export const updateTask = async (req, res) => {
+  if (!isValidUUID(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid task ID.',
+    })
+  }
+
   try {
     const existingResult = await pool.query(
       `
@@ -165,7 +183,7 @@ export const updateTask = async (req, res) => {
     const existing = existingResult.rows[0]
     const body = req.body
 
-    if ('title' in body && (!body.title || !String(body.title).trim())) {
+    if ('title' in body && !isNonEmptyString(body.title)) {
       return res.status(400).json({
         success: false,
         message: 'Task title cannot be empty.',
@@ -174,6 +192,12 @@ export const updateTask = async (req, res) => {
 
     let nextProjectId = existing.projectId
     if ('projectId' in body) {
+      if (!isValidUUID(String(body.projectId))) {
+        return res.status(400).json({
+          success: false,
+          message: 'projectId must be a valid UUID.',
+        })
+      }
       const projectCheck = await pool.query(
         'SELECT id FROM projects WHERE id = $1',
         [body.projectId]
@@ -201,7 +225,7 @@ export const updateTask = async (req, res) => {
       })
     }
 
-    if ('dueDate' in body && !DATE_REGEX.test(String(body.dueDate))) {
+    if ('dueDate' in body && !isValidDate(body.dueDate)) {
       return res.status(400).json({
         success: false,
         message: 'dueDate must be a valid YYYY-MM-DD date.',
@@ -273,6 +297,13 @@ export const updateTask = async (req, res) => {
 }
 
 export const deleteTask = async (req, res) => {
+  if (!isValidUUID(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid task ID.',
+    })
+  }
+
   try {
     const result = await pool.query(
       'DELETE FROM tasks WHERE id = $1 RETURNING id',

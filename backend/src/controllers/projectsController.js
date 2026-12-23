@@ -1,5 +1,10 @@
 import { pool } from '../config/db.js'
 import { projects } from '../data/projects.js'
+import {
+  isNonEmptyString,
+  isValidDate,
+  isValidUUID,
+} from '../utils/validation.js'
 
 export const getProjects = async (req, res) => {
   try {
@@ -46,10 +51,17 @@ export const createProject = async (req, res) => {
     deadline,
   } = req.body
 
-  if (!name?.trim() || !category?.trim() || !startDate || !deadline) {
+  if (!isNonEmptyString(name) || !isNonEmptyString(category) || !startDate || !deadline) {
     return res.status(400).json({
       success: false,
       message: 'Name, category, startDate, and deadline are required.',
+    })
+  }
+
+  if (!isValidDate(startDate) || !isValidDate(deadline)) {
+    return res.status(400).json({
+      success: false,
+      message: 'startDate and deadline must be valid YYYY-MM-DD dates.',
     })
   }
 
@@ -134,9 +146,14 @@ export const createProject = async (req, res) => {
   }
 }
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
-
 export const updateProject = async (req, res) => {
+  if (!isValidUUID(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid project ID.',
+    })
+  }
+
   try {
     const existingResult = await pool.query(
       `
@@ -167,14 +184,14 @@ export const updateProject = async (req, res) => {
     const existing = existingResult.rows[0]
     const body = req.body
 
-    if ('name' in body && (!body.name || !String(body.name).trim())) {
+    if ('name' in body && !isNonEmptyString(body.name)) {
       return res.status(400).json({
         success: false,
         message: 'Project name cannot be empty.',
       })
     }
 
-    if ('category' in body && (!body.category || !String(body.category).trim())) {
+    if ('category' in body && !isNonEmptyString(body.category)) {
       return res.status(400).json({
         success: false,
         message: 'Project category cannot be empty.',
@@ -204,14 +221,14 @@ export const updateProject = async (req, res) => {
       }
     }
 
-    if ('startDate' in body && !DATE_REGEX.test(String(body.startDate))) {
+    if ('startDate' in body && !isValidDate(body.startDate)) {
       return res.status(400).json({
         success: false,
         message: 'startDate must be a valid YYYY-MM-DD date.',
       })
     }
 
-    if ('deadline' in body && !DATE_REGEX.test(String(body.deadline))) {
+    if ('deadline' in body && !isValidDate(body.deadline)) {
       return res.status(400).json({
         success: false,
         message: 'deadline must be a valid YYYY-MM-DD date.',
@@ -307,6 +324,13 @@ export const updateProject = async (req, res) => {
 }
 
 export const deleteProject = async (req, res) => {
+  if (!isValidUUID(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid project ID.',
+    })
+  }
+
   try {
     const result = await pool.query(
       'DELETE FROM projects WHERE id = $1 RETURNING id',
