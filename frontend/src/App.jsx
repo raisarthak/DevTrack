@@ -7,8 +7,7 @@ import { initialTasks } from './data/initialTasks'
 import Dashboard from './pages/Dashboard'
 import Projects from './pages/Projects'
 import Tasks from './pages/Tasks'
-
-const API_BASE_URL = 'http://localhost:5000/api'
+import { api } from './services/api'
 
 const loadFromStorage = (key, fallback) => {
   try {
@@ -51,19 +50,14 @@ export default function App() {
   useEffect(() => {
     const fetchProjects = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/projects`)
-        if (!response.ok) {
-          throw new Error('Unable to load projects from the server.')
+        const result = await api.get('/projects')
+        if (Array.isArray(result.data)) {
+          setProjects(result.data)
         }
-        const result = await response.json()
-        if (!result.success || !Array.isArray(result.data)) {
-          throw new Error('Received an unexpected response from the server.')
-        }
-        setProjects(result.data)
         setProjectsError(null)
       } catch (err) {
         setProjectsError(
-          err.message === 'Failed to fetch'
+          err.isNetworkError
             ? 'Backend is offline. Showing locally cached projects.'
             : err.message
         )
@@ -74,19 +68,14 @@ export default function App() {
 
     const fetchTasks = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/tasks`)
-        if (!response.ok) {
-          throw new Error('Unable to load tasks from the server.')
+        const result = await api.get('/tasks')
+        if (Array.isArray(result.data)) {
+          setTasks(result.data)
         }
-        const result = await response.json()
-        if (!result.success || !Array.isArray(result.data)) {
-          throw new Error('Received an unexpected response from the server.')
-        }
-        setTasks(result.data)
         setTasksError(null)
       } catch (err) {
         setTasksError(
-          err.message === 'Failed to fetch'
+          err.isNetworkError
             ? 'Backend is offline. Showing locally cached tasks.'
             : err.message
         )
@@ -117,116 +106,106 @@ export default function App() {
 
   const handleAddProject = async (newProject) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/projects`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newProject),
-      })
-      const result = await response.json()
-      if (!response.ok || !result.success || !result.data) {
-        setProjectsError(result.message || `HTTP error: ${response.status}`)
+      const result = await api.post('/projects', newProject)
+      if (!result.data) {
+        setProjectsError('Failed to create project.')
         return
       }
       setProjects((prev) => [result.data, ...prev])
       setProjectsError(null)
-    } catch {
-      // Backend unreachable: fall back to local creation
-      setProjects((prev) => [newProject, ...prev])
+    } catch (err) {
+      if (err.isNetworkError) {
+        setProjects((prev) => [newProject, ...prev])
+      } else {
+        setProjectsError(err.message)
+      }
     }
   }
 
   const handleAddTask = async (newTask) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newTask),
-      })
-      const result = await response.json()
-      if (!response.ok || !result.success || !result.data) {
-        setTasksError(result.message || `HTTP error: ${response.status}`)
+      const result = await api.post('/tasks', newTask)
+      if (!result.data) {
+        setTasksError('Failed to create task.')
         return
       }
       setTasks((prev) => [result.data, ...prev])
       setTasksError(null)
-    } catch {
-      // Backend unreachable: fall back to local creation
-      setTasks((prev) => [newTask, ...prev])
+    } catch (err) {
+      if (err.isNetworkError) {
+        setTasks((prev) => [newTask, ...prev])
+      } else {
+        setTasksError(err.message)
+      }
     }
   }
 
   const handleUpdateTask = async (taskId, updatedStatus) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: updatedStatus }),
+      const result = await api.patch(`/tasks/${taskId}`, {
+        status: updatedStatus,
       })
-      const result = await response.json()
-      if (!response.ok || !result.success || !result.data) {
-        setTasksError(result.message || `HTTP error: ${response.status}`)
+      if (!result.data) {
+        setTasksError('Failed to update task.')
         return
       }
       setTasks((prev) =>
         prev.map((task) => (task.id === taskId ? result.data : task))
       )
       setTasksError(null)
-    } catch {
-      // Backend unreachable: fall back to local update
-      setTasks((prev) =>
-        prev.map((task) =>
-          task.id === taskId ? { ...task, status: updatedStatus } : task
+    } catch (err) {
+      if (err.isNetworkError) {
+        setTasks((prev) =>
+          prev.map((task) =>
+            task.id === taskId ? { ...task, status: updatedStatus } : task
+          )
         )
-      )
+      } else {
+        setTasksError(err.message)
+      }
     }
   }
 
   const handleEditTask = async (updatedTask) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/tasks/${updatedTask.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: updatedTask.title,
-          description: updatedTask.description,
-          projectId: updatedTask.projectId,
-          priority: updatedTask.priority,
-          status: updatedTask.status,
-          dueDate: updatedTask.dueDate,
-        }),
+      const result = await api.patch(`/tasks/${updatedTask.id}`, {
+        title: updatedTask.title,
+        description: updatedTask.description,
+        projectId: updatedTask.projectId,
+        priority: updatedTask.priority,
+        status: updatedTask.status,
+        dueDate: updatedTask.dueDate,
       })
-      const result = await response.json()
-      if (!response.ok || !result.success || !result.data) {
-        setTasksError(result.message || `HTTP error: ${response.status}`)
+      if (!result.data) {
+        setTasksError('Failed to edit task.')
         return
       }
       setTasks((prev) =>
         prev.map((task) => (task.id === updatedTask.id ? result.data : task))
       )
       setTasksError(null)
-    } catch {
-      // Backend unreachable: fall back to local edit
-      setTasks((prev) =>
-        prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
-      )
+    } catch (err) {
+      if (err.isNetworkError) {
+        setTasks((prev) =>
+          prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
+        )
+      } else {
+        setTasksError(err.message)
+      }
     }
   }
 
   const handleDeleteTask = async (taskId) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
-        method: 'DELETE',
-      })
-      const result = await response.json()
-      if (!response.ok || !result.success) {
-        setTasksError(result.message || `HTTP error: ${response.status}`)
-        return
-      }
+      await api.delete(`/tasks/${taskId}`)
       setTasks((prev) => prev.filter((task) => task.id !== taskId))
       setTasksError(null)
-    } catch {
-      // Backend unreachable: fall back to local deletion
-      setTasks((prev) => prev.filter((task) => task.id !== taskId))
+    } catch (err) {
+      if (err.isNetworkError) {
+        setTasks((prev) => prev.filter((task) => task.id !== taskId))
+      } else {
+        setTasksError(err.message)
+      }
     }
   }
 
