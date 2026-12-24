@@ -1,11 +1,44 @@
+import { useState } from 'react'
+import EditProjectModal from './EditProjectModal'
+
 const statusStyles = {
   Completed: 'bg-emerald-50 text-emerald-700',
   'In Progress': 'bg-indigo-50 text-indigo-700',
   'On Hold': 'bg-amber-50 text-amber-700',
 }
 
-export default function ProjectDetailsModal({ project, onClose }) {
+export default function ProjectDetailsModal({
+  project,
+  onClose,
+  onEditProject,
+  onDeleteProject,
+}) {
+  const [isEditOpen, setIsEditOpen] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
   if (!project) return null
+
+  const handleClose = () => {
+    setShowDeleteConfirm(false)
+    setIsDeleting(false)
+    setDeleteError('')
+    onClose()
+  }
+
+  const handleConfirmDelete = async () => {
+    setDeleteError('')
+    setIsDeleting(true)
+    try {
+      await onDeleteProject?.(project.id)
+      setShowDeleteConfirm(false)
+    } catch (err) {
+      setDeleteError(err.message || 'Failed to delete project.')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
 
   const badgeStyle =
     statusStyles[project.status] || 'bg-slate-100 text-slate-700'
@@ -30,8 +63,9 @@ export default function ProjectDetailsModal({ project, onClose }) {
 
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            onClick={handleClose}
+            disabled={isDeleting}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
             aria-label="Close modal"
           >
             <svg
@@ -107,16 +141,80 @@ export default function ProjectDetailsModal({ project, onClose }) {
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
+        {showDeleteConfirm && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+            <p className="text-sm font-medium text-red-800">
+              Are you sure you want to delete this project?
+            </p>
+            <p className="mt-1 text-xs text-red-600">
+              This action cannot be undone.
+            </p>
+            {deleteError && (
+              <p className="mt-2 rounded-md bg-white/80 px-2.5 py-1.5 text-xs font-medium text-red-700">
+                {deleteError}
+              </p>
+            )}
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteConfirm(false)
+                  setDeleteError('')
+                }}
+                disabled={isDeleting}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
+          {onDeleteProject && !showDeleteConfirm && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="mr-auto rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Delete Project
+            </button>
+          )}
+          {onEditProject && (
+            <button
+              type="button"
+              onClick={() => setIsEditOpen(true)}
+              disabled={isDeleting}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Edit Project
+            </button>
+          )}
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            onClick={handleClose}
+            disabled={isDeleting}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
             Close
           </button>
         </div>
       </div>
+
+      <EditProjectModal
+        isOpen={isEditOpen}
+        project={project}
+        onClose={() => setIsEditOpen(false)}
+        onSaveProject={onEditProject}
+      />
     </div>
   )
 }
