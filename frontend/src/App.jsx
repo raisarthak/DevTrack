@@ -122,6 +122,67 @@ export default function App() {
     }
   }
 
+  const handleEditProject = async (updatedProject) => {
+    try {
+      const result = await api.patch(`/projects/${updatedProject.id}`, {
+        name: updatedProject.name,
+        description: updatedProject.description,
+        category: updatedProject.category,
+        status: updatedProject.status,
+        progress: updatedProject.progress,
+        startDate: updatedProject.startDate,
+        deadline: updatedProject.deadline,
+      })
+      if (!result.data) {
+        throw new Error('Failed to update project.')
+      }
+      setProjects((prev) =>
+        prev.map((project) =>
+          project.id === updatedProject.id ? result.data : project
+        )
+      )
+      setSelectedProject(result.data)
+      setProjectsError(null)
+    } catch (err) {
+      if (err.isNetworkError) {
+        setProjects((prev) =>
+          prev.map((project) =>
+            project.id === updatedProject.id ? updatedProject : project
+          )
+        )
+        setSelectedProject(updatedProject)
+      } else {
+        throw err
+      }
+    }
+  }
+
+  const handleDeleteProject = async (projectId) => {
+    try {
+      await api.delete(`/projects/${projectId}`)
+      setProjects((prev) => prev.filter((project) => project.id !== projectId))
+      setSelectedProject(null)
+      setProjectsError(null)
+    } catch (err) {
+      if (err.isNetworkError) {
+        const hasLinkedTasks = tasks.some(
+          (task) => String(task.projectId) === String(projectId)
+        )
+        if (hasLinkedTasks) {
+          throw new Error(
+            'Cannot delete project because it still has associated tasks.'
+          )
+        }
+        setProjects((prev) =>
+          prev.filter((project) => project.id !== projectId)
+        )
+        setSelectedProject(null)
+      } else {
+        throw err
+      }
+    }
+  }
+
   const handleAddTask = async (newTask) => {
     try {
       const result = await api.post('/tasks', newTask)
@@ -289,6 +350,8 @@ export default function App() {
       <ProjectDetailsModal
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
+        onEditProject={handleEditProject}
+        onDeleteProject={handleDeleteProject}
       />
     </div>
   )
