@@ -20,12 +20,31 @@ export default function TaskDetailsModal({
   onDeleteTask,
 }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   if (!task) return null
 
   const handleClose = () => {
+    if (isDeleting) return
     setShowDeleteConfirm(false)
+    setDeleteError('')
     onClose()
+  }
+
+  const handleConfirmDelete = async () => {
+    if (isDeleting) return
+    setDeleteError('')
+    setIsDeleting(true)
+    try {
+      await onDeleteTask?.(task.id)
+      setShowDeleteConfirm(false)
+      onClose()
+    } catch (err) {
+      setDeleteError(err.message || 'Failed to delete task.')
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   const associatedProject = projects.find(
@@ -68,7 +87,8 @@ export default function TaskDetailsModal({
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            disabled={isDeleting}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
             aria-label="Close modal"
           >
             <svg
@@ -121,24 +141,30 @@ export default function TaskDetailsModal({
             <p className="mt-1 text-xs text-red-600">
               This action cannot be undone.
             </p>
+            {deleteError && (
+              <p className="mt-2 rounded-md bg-white/80 px-2.5 py-1.5 text-xs font-medium text-red-700">
+                {deleteError}
+              </p>
+            )}
             <div className="mt-3 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowDeleteConfirm(false)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                onClick={() => {
+                  setShowDeleteConfirm(false)
+                  setDeleteError('')
+                }}
+                disabled={isDeleting}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onDeleteTask?.(task.id)
-                  setShowDeleteConfirm(false)
-                  onClose()
-                }}
-                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
               >
-                Confirm Delete
+                {isDeleting ? 'Deleting...' : 'Confirm Delete'}
               </button>
             </div>
           </div>
@@ -158,7 +184,8 @@ export default function TaskDetailsModal({
             <button
               type="button"
               onClick={() => onEdit(task)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              disabled={isDeleting}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               Edit
             </button>
@@ -166,7 +193,8 @@ export default function TaskDetailsModal({
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            disabled={isDeleting}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
             Close
           </button>
