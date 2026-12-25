@@ -13,6 +13,7 @@ export default function CreateTaskModal({
   const [status, setStatus] = useState('To Do')
   const [dueDate, setDueDate] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   if (!isOpen) return null
 
@@ -24,15 +25,18 @@ export default function CreateTaskModal({
     setStatus('To Do')
     setDueDate('')
     setError('')
+    setIsSubmitting(false)
   }
 
   const handleClose = () => {
+    if (isSubmitting) return
     resetForm()
     onClose()
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isSubmitting) return
 
     if (!title.trim() || !projectId || !dueDate) {
       setError('Please fill in all required fields.')
@@ -56,9 +60,17 @@ export default function CreateTaskModal({
       createdAt,
     }
 
-    onAddTask(newTask)
-    resetForm()
-    onClose()
+    setError('')
+    setIsSubmitting(true)
+    try {
+      await onAddTask(newTask)
+      resetForm()
+      onClose()
+    } catch (err) {
+      setError(err.message || 'Failed to create task.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -71,7 +83,8 @@ export default function CreateTaskModal({
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            disabled={isSubmitting}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
             aria-label="Close modal"
           >
             <svg
@@ -218,15 +231,17 @@ export default function CreateTaskModal({
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              disabled={isSubmitting}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              disabled={isSubmitting}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              Create Task
+              {isSubmitting ? 'Creating...' : 'Create Task'}
             </button>
           </div>
         </form>

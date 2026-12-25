@@ -14,6 +14,7 @@ export default function EditTaskModal({
   const [status, setStatus] = useState('To Do')
   const [dueDate, setDueDate] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (isOpen && task) {
@@ -24,13 +25,15 @@ export default function EditTaskModal({
       setStatus(task.status || 'To Do')
       setDueDate(task.dueDate || '')
       setError('')
+      setIsSubmitting(false)
     }
   }, [isOpen, task])
 
   if (!isOpen || !task) return null
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isSubmitting) return
 
     if (!title.trim() || !projectId || !dueDate) {
       setError('Please fill in all required fields.')
@@ -52,8 +55,16 @@ export default function EditTaskModal({
       dueDate,
     }
 
-    onSaveTask(updatedTask)
-    onClose()
+    setError('')
+    setIsSubmitting(true)
+    try {
+      await onSaveTask(updatedTask)
+      onClose()
+    } catch (err) {
+      setError(err.message || 'Failed to update task.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -64,7 +75,8 @@ export default function EditTaskModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            disabled={isSubmitting}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
             aria-label="Close modal"
           >
             <svg
@@ -211,15 +223,17 @@ export default function EditTaskModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              disabled={isSubmitting}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              disabled={isSubmitting}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              Save Changes
+              {isSubmitting ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>
