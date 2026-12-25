@@ -187,8 +187,7 @@ export default function App() {
     try {
       const result = await api.post('/tasks', newTask)
       if (!result.data) {
-        setTasksError('Failed to create task.')
-        return
+        throw new Error('Failed to create task.')
       }
       setTasks((prev) => [result.data, ...prev])
       setTasksError(null)
@@ -196,7 +195,7 @@ export default function App() {
       if (err.isNetworkError) {
         setTasks((prev) => [newTask, ...prev])
       } else {
-        setTasksError(err.message)
+        throw err
       }
     }
   }
@@ -238,8 +237,7 @@ export default function App() {
         dueDate: updatedTask.dueDate,
       })
       if (!result.data) {
-        setTasksError('Failed to edit task.')
-        return
+        throw new Error('Failed to edit task.')
       }
       setTasks((prev) =>
         prev.map((task) => (task.id === updatedTask.id ? result.data : task))
@@ -251,7 +249,7 @@ export default function App() {
           prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
         )
       } else {
-        setTasksError(err.message)
+        throw err
       }
     }
   }
@@ -265,7 +263,7 @@ export default function App() {
       if (err.isNetworkError) {
         setTasks((prev) => prev.filter((task) => task.id !== taskId))
       } else {
-        setTasksError(err.message)
+        throw err
       }
     }
   }
