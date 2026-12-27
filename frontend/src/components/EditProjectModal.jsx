@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 export default function EditProjectModal({
   isOpen,
@@ -6,29 +6,15 @@ export default function EditProjectModal({
   onClose,
   onSaveProject,
 }) {
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [category, setCategory] = useState('')
-  const [status, setStatus] = useState('In Progress')
-  const [progress, setProgress] = useState(0)
-  const [startDate, setStartDate] = useState('')
-  const [deadline, setDeadline] = useState('')
+  const [name, setName] = useState(project?.name || '')
+  const [description, setDescription] = useState(project?.description || '')
+  const [category, setCategory] = useState(project?.category || '')
+  const [status, setStatus] = useState(project?.status || 'In Progress')
+  const [progress, setProgress] = useState(project?.progress ?? 0)
+  const [startDate, setStartDate] = useState(project?.startDate || '')
+  const [deadline, setDeadline] = useState(project?.deadline || '')
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
-
-  useEffect(() => {
-    if (isOpen && project) {
-      setName(project.name || '')
-      setDescription(project.description || '')
-      setCategory(project.category || '')
-      setStatus(project.status || 'In Progress')
-      setProgress(project.progress ?? 0)
-      setStartDate(project.startDate || '')
-      setDeadline(project.deadline || '')
-      setError('')
-      setIsSaving(false)
-    }
-  }, [isOpen, project])
 
   if (!isOpen || !project) return null
 

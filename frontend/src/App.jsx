@@ -20,17 +20,6 @@ const loadFromStorage = (key, fallback) => {
   }
 }
 
-const hasValidStoredData = (key) => {
-  try {
-    const saved = localStorage.getItem(key)
-    if (!saved) return false
-    const parsed = JSON.parse(saved)
-    return Array.isArray(parsed) && parsed.length > 0
-  } catch {
-    return false
-  }
-}
-
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')

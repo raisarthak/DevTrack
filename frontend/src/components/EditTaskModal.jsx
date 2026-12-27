@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 export default function EditTaskModal({
   isOpen,
@@ -7,27 +7,16 @@ export default function EditTaskModal({
   onSaveTask,
   projects = [],
 }) {
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [projectId, setProjectId] = useState('')
-  const [priority, setPriority] = useState('Medium')
-  const [status, setStatus] = useState('To Do')
-  const [dueDate, setDueDate] = useState('')
+  const [title, setTitle] = useState(task?.title || '')
+  const [description, setDescription] = useState(task?.description || '')
+  const [projectId, setProjectId] = useState(
+    task?.projectId != null ? String(task.projectId) : ''
+  )
+  const [priority, setPriority] = useState(task?.priority || 'Medium')
+  const [status, setStatus] = useState(task?.status || 'To Do')
+  const [dueDate, setDueDate] = useState(task?.dueDate || '')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (isOpen && task) {
-      setTitle(task.title || '')
-      setDescription(task.description || '')
-      setProjectId(task.projectId != null ? String(task.projectId) : '')
-      setPriority(task.priority || 'Medium')
-      setStatus(task.status || 'To Do')
-      setDueDate(task.dueDate || '')
-      setError('')
-      setIsSubmitting(false)
-    }
-  }, [isOpen, task])
 
   if (!isOpen || !task) return null
 

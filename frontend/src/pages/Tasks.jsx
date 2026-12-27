@@ -218,17 +218,19 @@ export default function Tasks({
         }}
       />
 
-      <EditTaskModal
-        isOpen={Boolean(editingTask)}
-        task={editingTask}
-        onClose={() => setEditingTask(null)}
-        onSaveTask={(updatedTask) => {
-          onEditTask?.(updatedTask)
-          setSelectedTask(updatedTask)
-          setEditingTask(null)
-        }}
-        projects={projects}
-      />
+      {editingTask && (
+        <EditTaskModal
+          key={editingTask.id}
+          isOpen={true}
+          task={editingTask}
+          onClose={() => setEditingTask(null)}
+          onSaveTask={async (updatedTask) => {
+            await onEditTask?.(updatedTask)
+            setSelectedTask(updatedTask)
+          }}
+          projects={projects}
+        />
+      )}
     </div>
   )
 }

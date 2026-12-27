@@ -209,12 +209,15 @@ export default function ProjectDetailsModal({
         </div>
       </div>
 
-      <EditProjectModal
-        isOpen={isEditOpen}
-        project={project}
-        onClose={() => setIsEditOpen(false)}
-        onSaveProject={onEditProject}
-      />
+      {isEditOpen && (
+        <EditProjectModal
+          key={project.id}
+          isOpen={true}
+          project={project}
+          onClose={() => setIsEditOpen(false)}
+          onSaveProject={onEditProject}
+        />
+      )}
     </div>
   )
 }
