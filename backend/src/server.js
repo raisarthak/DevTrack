@@ -2,6 +2,7 @@ import 'dotenv/config'
 import cors from 'cors'
 import express from 'express'
 import { errorHandler } from './middleware/errorHandler.js'
+import authRoutes from './routes/authRoutes.js'
 import projectsRoutes from './routes/projectsRoutes.js'
 import tasksRoutes from './routes/tasksRoutes.js'
 
@@ -23,6 +24,7 @@ app.get('/api/health', (req, res) => {
   })
 })
 
+app.use('/api/auth', authRoutes)
 app.use('/api/projects', projectsRoutes)
 app.use('/api/tasks', tasksRoutes)
 
