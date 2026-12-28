@@ -1,9 +1,21 @@
 -- DevTrack PostgreSQL Schema
 
+-- Users table: stores registered user accounts
+CREATE TABLE users (
+  -- Primary key uniquely identifies each user using a generated UUID
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Projects table: stores all developer projects
 CREATE TABLE projects (
   -- Primary key uniquely identifies each project using a generated UUID
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- Foreign key linking each project to its owner (nullable during legacy migration)
+  user_id UUID REFERENCES users(id),
   name VARCHAR(255) NOT NULL,
   description TEXT,
   category VARCHAR(100),
@@ -28,6 +40,9 @@ CREATE TABLE tasks (
   due_date DATE,
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Index to speed up queries filtering or joining projects by user_id
+CREATE INDEX idx_projects_user_id ON projects(user_id);
 
 -- Index to speed up queries filtering or joining tasks by project_id
 CREATE INDEX idx_tasks_project_id ON tasks(project_id);
