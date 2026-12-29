@@ -5,8 +5,11 @@ import {
   getTasks,
   updateTask,
 } from '../controllers/tasksController.js'
+import { authenticate } from '../middleware/authMiddleware.js'
 
 const router = express.Router()
+
+router.use(authenticate)
 
 router.get('/', getTasks)
 router.post('/', createTask)

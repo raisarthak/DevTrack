@@ -12,19 +12,24 @@ const VALID_STATUSES = ['To Do', 'In Progress', 'Completed']
 
 export const getTasks = async (req, res, next) => {
   try {
-    const result = await pool.query(`
+    const result = await pool.query(
+      `
       SELECT
-        id,
-        title,
-        description,
-        project_id AS "projectId",
-        priority,
-        status,
-        TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
-        TO_CHAR(created_at, 'YYYY-MM-DD') AS "createdAt"
-      FROM tasks
-      ORDER BY created_at DESC
-    `)
+        t.id,
+        t.title,
+        t.description,
+        t.project_id AS "projectId",
+        t.priority,
+        t.status,
+        TO_CHAR(t.due_date, 'YYYY-MM-DD') AS "dueDate",
+        TO_CHAR(t.created_at, 'YYYY-MM-DD') AS "createdAt"
+      FROM tasks t
+      JOIN projects p ON t.project_id = p.id
+      WHERE p.user_id = $1
+      ORDER BY t.created_at DESC
+    `,
+      [req.user.id]
+    )
 
     return res.status(200).json({
       success: true,
@@ -84,8 +89,8 @@ export const createTask = async (req, res, next) => {
 
   try {
     const projectCheck = await pool.query(
-      'SELECT id FROM projects WHERE id = $1',
-      [projectId]
+      'SELECT id FROM projects WHERE id = $1 AND user_id = $2',
+      [projectId, req.user.id]
     )
 
     if (projectCheck.rows.length === 0) {
@@ -148,18 +153,19 @@ export const updateTask = async (req, res, next) => {
     const existingResult = await pool.query(
       `
       SELECT
-        id,
-        title,
-        description,
-        project_id AS "projectId",
-        priority,
-        status,
-        TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
-        TO_CHAR(created_at, 'YYYY-MM-DD') AS "createdAt"
-      FROM tasks
-      WHERE id = $1
+        t.id,
+        t.title,
+        t.description,
+        t.project_id AS "projectId",
+        t.priority,
+        t.status,
+        TO_CHAR(t.due_date, 'YYYY-MM-DD') AS "dueDate",
+        TO_CHAR(t.created_at, 'YYYY-MM-DD') AS "createdAt"
+      FROM tasks t
+      JOIN projects p ON t.project_id = p.id
+      WHERE t.id = $1 AND p.user_id = $2
       `,
-      [req.params.id]
+      [req.params.id, req.user.id]
     )
 
     if (existingResult.rows.length === 0) {
@@ -188,8 +194,8 @@ export const updateTask = async (req, res, next) => {
         })
       }
       const projectCheck = await pool.query(
-        'SELECT id FROM projects WHERE id = $1',
-        [body.projectId]
+        'SELECT id FROM projects WHERE id = $1 AND user_id = $2',
+        [body.projectId, req.user.id]
       )
       if (projectCheck.rows.length === 0) {
         return res.status(400).json({
@@ -286,8 +292,13 @@ export const deleteTask = async (req, res, next) => {
 
   try {
     const result = await pool.query(
-      'DELETE FROM tasks WHERE id = $1 RETURNING id',
-      [req.params.id]
+      `
+      DELETE FROM tasks t
+      USING projects p
+      WHERE t.id = $1 AND t.project_id = p.id AND p.user_id = $2
+      RETURNING t.id
+      `,
+      [req.params.id, req.user.id]
     )
 
     if (result.rows.length === 0) {
