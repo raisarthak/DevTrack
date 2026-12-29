@@ -5,8 +5,11 @@ import {
   getProjects,
   updateProject,
 } from '../controllers/projectsController.js'
+import { authenticate } from '../middleware/authMiddleware.js'
 
 const router = express.Router()
+
+router.use(authenticate)
 
 router.get('/', getProjects)
 router.post('/', createProject)

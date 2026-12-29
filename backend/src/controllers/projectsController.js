@@ -21,8 +21,11 @@ export const getProjects = async (req, res, next) => {
         TO_CHAR(deadline, 'YYYY-MM-DD') AS deadline,
         updated
       FROM projects
+      WHERE user_id = $1
       ORDER BY updated DESC
-    `)
+    `,
+      [req.user.id]
+    )
 
     return res.status(200).json({
       success: true,
@@ -86,6 +89,7 @@ export const createProject = async (req, res, next) => {
   }
 
   const values = [
+    req.user.id,
     name.trim(),
     typeof description === 'string' ? description.trim() : '',
     category.trim(),
@@ -100,6 +104,7 @@ export const createProject = async (req, res, next) => {
     const result = await pool.query(
       `
       INSERT INTO projects (
+        user_id,
         name,
         description,
         category,
@@ -109,7 +114,7 @@ export const createProject = async (req, res, next) => {
         start_date,
         deadline
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING
         id,
         name,
@@ -158,9 +163,9 @@ export const updateProject = async (req, res, next) => {
         TO_CHAR(deadline, 'YYYY-MM-DD') AS deadline,
         updated
       FROM projects
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $2
       `,
-      [req.params.id]
+      [req.params.id, req.user.id]
     )
 
     if (existingResult.rows.length === 0) {
@@ -267,7 +272,7 @@ export const updateProject = async (req, res, next) => {
         start_date = $7,
         deadline = $8,
         updated = CURRENT_TIMESTAMP
-      WHERE id = $9
+      WHERE id = $9 AND user_id = $10
       RETURNING
         id,
         name,
@@ -290,6 +295,7 @@ export const updateProject = async (req, res, next) => {
         nextStartDate,
         nextDeadline,
         req.params.id,
+        req.user.id,
       ]
     )
 
@@ -313,8 +319,8 @@ export const deleteProject = async (req, res, next) => {
 
   try {
     const result = await pool.query(
-      'DELETE FROM projects WHERE id = $1 RETURNING id',
-      [req.params.id]
+      'DELETE FROM projects WHERE id = $1 AND user_id = $2 RETURNING id',
+      [req.params.id, req.user.id]
     )
 
     if (result.rows.length === 0) {
