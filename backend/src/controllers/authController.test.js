@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it, mock } from 'node:test'
 import { pool } from '../config/db.js'
-import { register } from './authController.js'
+import { verifyToken } from '../utils/jwt.js'
+import { hashPassword } from '../utils/password.js'
+import { login, register } from './authController.js'
 
 function createMockRes() {
   return {
@@ -142,6 +144,110 @@ describe('authController.register', () => {
     const next = mock.fn()
     await register(
       { body: { name: 'Sarthak', email: 'a@b.com', password: 'DevTrack123' } },
+      createMockRes(),
+      next
+    )
+    assert.equal(next.mock.callCount(), 1)
+  })
+})
+
+describe('authController.login', () => {
+  const originalSecret = process.env.JWT_SECRET
+
+  afterEach(() => {
+    mock.restoreAll()
+    if (originalSecret === undefined) {
+      delete process.env.JWT_SECRET
+    } else {
+      process.env.JWT_SECRET = originalSecret
+    }
+  })
+
+  it('logs in a valid user, returns JWT with userId, and omits password_hash', async () => {
+    process.env.JWT_SECRET = 'test-login-secret'
+    const passwordHash = await hashPassword('DevTrack123')
+
+    mock.method(pool, 'query', async () => ({
+      rows: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Sarthak',
+          email: 'sarthak@example.com',
+          password_hash: passwordHash,
+          createdAt: '2026-12-29T00:00:00.000Z',
+        },
+      ],
+    }))
+
+    const res = createMockRes()
+    await login(
+      { body: { email: '  Sarthak@Example.COM ', password: 'DevTrack123' } },
+      res,
+      mock.fn()
+    )
+
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.body.success, true)
+    assert.equal(res.body.data.user.email, 'sarthak@example.com')
+    assert.equal(res.body.data.user.password_hash, undefined)
+    const decoded = verifyToken(res.body.data.token)
+    assert.equal(decoded.userId, '11111111-1111-4111-8111-111111111111')
+  })
+
+  it('returns generic 401 for unknown email or incorrect password', async () => {
+    mock.method(pool, 'query', async () => ({ rows: [] }))
+    const res1 = createMockRes()
+    await login(
+      { body: { email: 'unknown@example.com', password: 'DevTrack123' } },
+      res1,
+      mock.fn()
+    )
+    assert.equal(res1.statusCode, 401)
+    assert.equal(res1.body.message, 'Invalid email or password.')
+
+    mock.restoreAll()
+    const passwordHash = await hashPassword('DevTrack123')
+    mock.method(pool, 'query', async () => ({
+      rows: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Sarthak',
+          email: 'sarthak@example.com',
+          password_hash: passwordHash,
+        },
+      ],
+    }))
+    const res2 = createMockRes()
+    await login(
+      { body: { email: 'sarthak@example.com', password: 'WrongPassword' } },
+      res2,
+      mock.fn()
+    )
+    assert.equal(res2.statusCode, 401)
+    assert.equal(res2.body.message, 'Invalid email or password.')
+  })
+
+  it('returns 400 for missing or invalid email/password', async () => {
+    for (const body of [
+      { password: 'DevTrack123' },
+      { email: 'a@b.com' },
+      { email: 123, password: 'DevTrack123' },
+      { email: 'bad-email', password: 'DevTrack123' },
+    ]) {
+      const res = createMockRes()
+      await login({ body }, res, mock.fn())
+      assert.equal(res.statusCode, 400)
+      assert.equal(res.body.success, false)
+    }
+  })
+
+  it('forwards unexpected database errors to next()', async () => {
+    mock.method(pool, 'query', async () => {
+      throw new Error('DB down')
+    })
+    const next = mock.fn()
+    await login(
+      { body: { email: 'a@b.com', password: 'DevTrack123' } },
       createMockRes(),
       next
     )
