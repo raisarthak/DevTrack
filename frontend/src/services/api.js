@@ -1,13 +1,26 @@
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL || 'http://localhost:5000/api'
 
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+}
+
 async function request(endpoint, options = {}) {
-  const { body, headers, ...rest } = options
+  const { body, headers, skipAuth = false, ...rest } = options
+  const token =
+    !skipAuth && typeof sessionStorage !== 'undefined'
+      ? sessionStorage.getItem('devtrack_token')
+      : null
 
   const config = {
     ...rest,
     headers: {
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(token && !headers?.Authorization
+        ? { Authorization: `Bearer ${token}` }
+        : {}),
       ...headers,
     },
     ...(body !== undefined
@@ -27,6 +40,10 @@ async function request(endpoint, options = {}) {
   const result = await response.json().catch(() => null)
 
   if (!response.ok || !result?.success) {
+    if (response.status === 401 && !skipAuth && unauthorizedHandler) {
+      unauthorizedHandler()
+    }
+
     const fallbackMessage =
       response.status >= 500
         ? 'A server error occurred. Please try again later.'
@@ -49,4 +66,8 @@ export const api = {
   post: (endpoint, body) => request(endpoint, { method: 'POST', body }),
   patch: (endpoint, body) => request(endpoint, { method: 'PATCH', body }),
   delete: (endpoint) => request(endpoint, { method: 'DELETE' }),
+  register: (userData) =>
+    request('/auth/register', { method: 'POST', body: userData, skipAuth: true }),
+  login: (credentials) =>
+    request('/auth/login', { method: 'POST', body: credentials, skipAuth: true }),
 }
