@@ -1,13 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Navbar from './components/Navbar'
 import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
 import { initialProjects } from './data/initialProjects'
 import { initialTasks } from './data/initialTasks'
 import Dashboard from './pages/Dashboard'
+import Login from './pages/Login'
 import Projects from './pages/Projects'
+import Register from './pages/Register'
 import Tasks from './pages/Tasks'
-import { api } from './services/api'
+import { api, setUnauthorizedHandler } from './services/api'
+
+const loadSessionUser = () => {
+  try {
+    const saved = sessionStorage.getItem('devtrack_user')
+    return saved ? JSON.parse(saved) : null
+  } catch {
+    return null
+  }
+}
 
 const loadFromStorage = (key, fallback) => {
   try {
@@ -35,47 +46,119 @@ export default function App() {
   const [tasksError, setTasksError] = useState(null)
   const [activePage, setActivePage] = useState('Dashboard')
   const [selectedProject, setSelectedProject] = useState(null)
+  const [token, setToken] = useState(() =>
+    sessionStorage.getItem('devtrack_token')
+  )
+  const [currentUser, setCurrentUser] = useState(() => loadSessionUser())
+  const [isAuthChecking, setIsAuthChecking] = useState(() =>
+    Boolean(sessionStorage.getItem('devtrack_token'))
+  )
+  const [authView, setAuthView] = useState('login')
+  const [authSuccessMessage, setAuthSuccessMessage] = useState('')
+
+  const handleLogout = useCallback(() => {
+    sessionStorage.removeItem('devtrack_token')
+    sessionStorage.removeItem('devtrack_user')
+    localStorage.removeItem('devtrack_projects')
+    localStorage.removeItem('devtrack_tasks')
+    setToken(null)
+    setCurrentUser(null)
+    setProjects([])
+    setTasks([])
+    setSelectedProject(null)
+    setProjectsError(null)
+    setTasksError(null)
+    setAuthView('login')
+  }, [])
 
   useEffect(() => {
+    setUnauthorizedHandler(handleLogout)
+    return () => setUnauthorizedHandler(null)
+  }, [handleLogout])
+
+  const handleRegister = async (userData) => {
+    const result = await api.register(userData)
+    setAuthSuccessMessage(
+      result.message || 'Account created successfully. Please sign in.'
+    )
+    setAuthView('login')
+  }
+
+  const handleLogin = async (credentials) => {
+    const result = await api.login(credentials)
+    const nextToken = result.data?.token
+    const nextUser = result.data?.user || null
+
+    if (nextToken) {
+      sessionStorage.setItem('devtrack_token', nextToken)
+    }
+    if (nextUser) {
+      sessionStorage.setItem('devtrack_user', JSON.stringify(nextUser))
+    }
+
+    setToken(nextToken || null)
+    setCurrentUser(nextUser)
+    setAuthSuccessMessage('')
+    setActivePage('Dashboard')
+  }
+
+  useEffect(() => {
+    if (!token) {
+      return
+    }
+
+    let isCancelled = false
+
     const fetchProjects = async () => {
+      setProjectsLoading(true)
       try {
         const result = await api.get('/projects')
-        if (Array.isArray(result.data)) {
+        if (!isCancelled && Array.isArray(result.data)) {
           setProjects(result.data)
         }
-        setProjectsError(null)
+        if (!isCancelled) setProjectsError(null)
       } catch (err) {
-        setProjectsError(
-          err.isNetworkError
-            ? 'Backend is offline. Showing locally cached projects.'
-            : err.message
-        )
+        if (!isCancelled) {
+          setProjectsError(
+            err.isNetworkError
+              ? 'Backend is offline. Showing locally cached projects.'
+              : err.message
+          )
+        }
       } finally {
-        setProjectsLoading(false)
+        if (!isCancelled) setProjectsLoading(false)
       }
     }
 
     const fetchTasks = async () => {
+      setTasksLoading(true)
       try {
         const result = await api.get('/tasks')
-        if (Array.isArray(result.data)) {
+        if (!isCancelled && Array.isArray(result.data)) {
           setTasks(result.data)
         }
-        setTasksError(null)
+        if (!isCancelled) setTasksError(null)
       } catch (err) {
-        setTasksError(
-          err.isNetworkError
-            ? 'Backend is offline. Showing locally cached tasks.'
-            : err.message
-        )
+        if (!isCancelled) {
+          setTasksError(
+            err.isNetworkError
+              ? 'Backend is offline. Showing locally cached tasks.'
+              : err.message
+          )
+        }
       } finally {
-        setTasksLoading(false)
+        if (!isCancelled) setTasksLoading(false)
       }
     }
 
-    fetchProjects()
-    fetchTasks()
-  }, [])
+    Promise.all([fetchProjects(), fetchTasks()]).finally(() => {
+      if (!isCancelled) setIsAuthChecking(false)
+    })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [token])
 
   useEffect(() => {
     try {
@@ -257,12 +340,42 @@ export default function App() {
     }
   }
 
+  if (isAuthChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-600 shadow-xs">
+          Verifying session...
+        </div>
+      </div>
+    )
+  }
+
+  if (!token || !currentUser) {
+    return authView === 'register' ? (
+      <Register
+        onRegister={handleRegister}
+        onSwitchToLogin={() => setAuthView('login')}
+      />
+    ) : (
+      <Login
+        onLogin={handleLogin}
+        onSwitchToRegister={() => {
+          setAuthSuccessMessage('')
+          setAuthView('register')
+        }}
+        successMessage={authSuccessMessage}
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
       <div className="flex min-h-[calc(100vh-4rem)]">
         <Sidebar
@@ -322,6 +435,22 @@ export default function App() {
               onEditTask={handleEditTask}
               onDeleteTask={handleDeleteTask}
             />
+          ) : activePage === 'Auth' ? (
+            authView === 'register' ? (
+              <Register
+                onRegister={handleRegister}
+                onSwitchToLogin={() => setAuthView('login')}
+              />
+            ) : (
+              <Login
+                onLogin={handleLogin}
+                onSwitchToRegister={() => {
+                  setAuthSuccessMessage('')
+                  setAuthView('register')
+                }}
+                successMessage={authSuccessMessage}
+              />
+            )
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <h2 className="text-lg font-semibold text-slate-800">

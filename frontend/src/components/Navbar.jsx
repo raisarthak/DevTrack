@@ -1,4 +1,17 @@
-export default function Navbar({ onToggleSidebar, searchQuery, onSearchChange }) {
+function getInitials(name) {
+  if (!name) return 'U'
+  const parts = name.trim().split(/\s+/)
+  if (parts.length === 1) return parts[0][0].toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
+export default function Navbar({
+  onToggleSidebar,
+  searchQuery,
+  onSearchChange,
+  currentUser,
+  onLogout,
+}) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
       <div className="flex items-center gap-3">
@@ -58,12 +71,26 @@ export default function Navbar({ onToggleSidebar, searchQuery, onSearchChange })
       </div>
 
       <div className="flex items-center gap-3">
-        <span className="hidden rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 md:inline-block">
-          Workspace: Personal
-        </span>
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-sm font-medium text-slate-700">
-          SR
+        {currentUser?.name && (
+          <span className="hidden text-sm font-medium text-slate-700 md:inline-block">
+            {currentUser.name}
+          </span>
+        )}
+        <div
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700"
+          title={currentUser?.email || currentUser?.name || 'User'}
+        >
+          {getInitials(currentUser?.name)}
         </div>
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+          >
+            Logout
+          </button>
+        )}
       </div>
     </header>
   )
