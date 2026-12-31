@@ -23,3 +23,6 @@ lerna-debug.log*
 .vscode/
 .idea/
 .DS_Store
+
+# Database backups
+backups/
