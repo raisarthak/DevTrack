@@ -11,9 +11,29 @@ const app = express()
 const PORT = process.env.PORT || 5000
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173'
 
+const allowedOrigins = new Set(
+  FRONTEND_URL.split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+)
+
+// Allow both localhost and 127.0.0.1 for local Vite development
+for (const origin of [...allowedOrigins]) {
+  if (origin.includes('://localhost')) {
+    allowedOrigins.add(origin.replace('://localhost', '://127.0.0.1'))
+  } else if (origin.includes('://127.0.0.1')) {
+    allowedOrigins.add(origin.replace('://127.0.0.1', '://localhost'))
+  }
+}
+
 app.use(
   cors({
-    origin: FRONTEND_URL,
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true)
+      }
+      return callback(new Error('Not allowed by CORS'))
+    },
   })
 )
 app.use(express.json())
@@ -40,6 +60,15 @@ app.use((req, res) => {
 
 app.use(errorHandler)
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`DevTrack backend running on http://localhost:${PORT}`)
+})
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} is already in use. Stop the existing process or set a different PORT.`)
+  } else {
+    console.error('Failed to start DevTrack backend:', err.message)
+  }
+  process.exit(1)
 })
