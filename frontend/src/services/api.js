@@ -70,4 +70,34 @@ export const api = {
     request('/auth/register', { method: 'POST', body: userData, skipAuth: true }),
   login: (credentials) =>
     request('/auth/login', { method: 'POST', body: credentials, skipAuth: true }),
+  getTimeEntries: (filters = {}) => {
+    const params = new URLSearchParams()
+    if (filters.projectId) params.set('projectId', filters.projectId)
+    if (filters.taskId) params.set('taskId', filters.taskId)
+    if (filters.startDate) params.set('startDate', filters.startDate)
+    if (filters.endDate) params.set('endDate', filters.endDate)
+    const query = params.toString()
+    return request(`/time-entries${query ? `?${query}` : ''}`, {
+      method: 'GET',
+    })
+  },
+  getActiveTimer: () => request('/time-entries/active', { method: 'GET' }),
+  startTimer: (data) =>
+    request('/time-entries/start', { method: 'POST', body: data }),
+  pauseTimer: (id) =>
+    request(`/time-entries/${id}/pause`, { method: 'PATCH' }),
+  resumeTimer: (id) =>
+    request(`/time-entries/${id}/resume`, { method: 'PATCH' }),
+  stopTimer: (id) =>
+    request(`/time-entries/${id}/stop`, { method: 'PATCH' }),
+  createManualTimeEntry: (data) =>
+    request('/time-entries/manual', { method: 'POST', body: data }),
+  getDailyTimeReport: () =>
+    request('/time-entries/reports/daily', { method: 'GET' }),
+  getWeeklyTimeReport: () =>
+    request('/time-entries/reports/weekly', { method: 'GET' }),
+  getTimeAnalytics: () =>
+    request('/time-entries/reports/analytics', { method: 'GET' }),
+  deleteTimeEntry: (id) =>
+    request(`/time-entries/${id}`, { method: 'DELETE' }),
 }

@@ -176,4 +176,30 @@ describe('api service', () => {
     await expect(api.get('/projects')).rejects.toThrow('Unauthorized')
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
   })
+
+  it('supports time tracker API methods with query filters', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: [] }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await api.getTimeEntries({ projectId: 'p1', startDate: '2026-12-01' })
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      '/time-entries?projectId=p1&startDate=2026-12-01'
+    )
+
+    await api.startTimer({ projectId: 'p1', description: 'Focus' })
+    expect(fetchMock.mock.calls[1][0]).toContain('/time-entries/start')
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST')
+
+    await api.pauseTimer('e1')
+    expect(fetchMock.mock.calls[2][0]).toContain('/time-entries/e1/pause')
+    expect(fetchMock.mock.calls[2][1].method).toBe('PATCH')
+
+    await api.deleteTimeEntry('e1')
+    expect(fetchMock.mock.calls[3][0]).toContain('/time-entries/e1')
+    expect(fetchMock.mock.calls[3][1].method).toBe('DELETE')
+  })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Navbar from './components/Navbar'
 import ProjectDetailsModal from './components/ProjectDetailsModal'
 import Sidebar from './components/Sidebar'
@@ -9,6 +9,7 @@ import Login from './pages/Login'
 import Projects from './pages/Projects'
 import Register from './pages/Register'
 import Tasks from './pages/Tasks'
+import TimeTracker from './pages/TimeTracker'
 import { api, setUnauthorizedHandler } from './services/api'
 
 const loadSessionUser = () => {
@@ -44,6 +45,11 @@ export default function App() {
   )
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState(null)
+  const [timeEntries, setTimeEntries] = useState([])
+  const [activeTimer, setActiveTimer] = useState(null)
+  const [timeEntriesLoading, setTimeEntriesLoading] = useState(false)
+  const [timeEntriesError, setTimeEntriesError] = useState(null)
+  const timeEntriesRequestIdRef = useRef(0)
   const [activePage, setActivePage] = useState('Dashboard')
   const [selectedProject, setSelectedProject] = useState(null)
   const [token, setToken] = useState(() =>
@@ -65,9 +71,12 @@ export default function App() {
     setCurrentUser(null)
     setProjects([])
     setTasks([])
+    setTimeEntries([])
+    setActiveTimer(null)
     setSelectedProject(null)
     setProjectsError(null)
     setTasksError(null)
+    setTimeEntriesError(null)
     setAuthView('login')
   }, [])
 
@@ -159,6 +168,115 @@ export default function App() {
       isCancelled = true
     }
   }, [token])
+
+  useEffect(() => {
+    if (!token || activePage !== 'Time Tracker') {
+      return
+    }
+
+    let isCancelled = false
+    setTimeEntriesLoading(true)
+
+    const fetchTimeTrackerData = async () => {
+      try {
+        const [entriesRes, activeRes] = await Promise.all([
+          api.getTimeEntries(),
+          api.getActiveTimer(),
+        ])
+        if (!isCancelled) {
+          if (Array.isArray(entriesRes.data)) {
+            setTimeEntries(entriesRes.data)
+          }
+          setActiveTimer(activeRes.data || null)
+          setTimeEntriesError(null)
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          setTimeEntriesError(
+            err.isNetworkError
+              ? 'Backend is offline. Unable to load time tracker data.'
+              : err.message
+          )
+        }
+      } finally {
+        if (!isCancelled) {
+          setTimeEntriesLoading(false)
+        }
+      }
+    }
+
+    fetchTimeTrackerData()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [token, activePage])
+
+  const handleFetchTimeEntries = useCallback(async (filters = {}) => {
+    const requestId = ++timeEntriesRequestIdRef.current
+    setTimeEntriesLoading(true)
+    try {
+      const res = await api.getTimeEntries(filters)
+      if (requestId !== timeEntriesRequestIdRef.current) return
+      if (Array.isArray(res?.data)) {
+        setTimeEntries(res.data)
+      }
+      setTimeEntriesError(null)
+    } catch (err) {
+      if (requestId !== timeEntriesRequestIdRef.current) return
+      setTimeEntriesError(
+        err.isNetworkError
+          ? 'Backend is offline. Unable to load time tracker data.'
+          : err.message
+      )
+    } finally {
+      if (requestId === timeEntriesRequestIdRef.current) {
+        setTimeEntriesLoading(false)
+      }
+    }
+  }, [])
+
+  const handleDeleteTimeEntry = async (id) => {
+    await api.deleteTimeEntry(id)
+    setTimeEntries((prev) => prev.filter((entry) => entry.id !== id))
+    setTimeEntriesError(null)
+  }
+
+  const handleCreateManualEntry = async (payload, filters = {}) => {
+    await api.createManualTimeEntry(payload)
+    await handleFetchTimeEntries(filters)
+  }
+
+  const handleStartTimer = async (payload) => {
+    const res = await api.startTimer(payload)
+    setActiveTimer(res.data || null)
+    setTimeEntriesError(null)
+    return res.data
+  }
+
+  const handlePauseTimer = async (id) => {
+    const res = await api.pauseTimer(id)
+    setActiveTimer(res.data || null)
+    setTimeEntriesError(null)
+    return res.data
+  }
+
+  const handleResumeTimer = async (id) => {
+    const res = await api.resumeTimer(id)
+    setActiveTimer(res.data || null)
+    setTimeEntriesError(null)
+    return res.data
+  }
+
+  const handleStopTimer = async (id) => {
+    await api.stopTimer(id)
+    setActiveTimer(null)
+    setTimeEntriesError(null)
+    const entriesRes = await api.getTimeEntries()
+    if (Array.isArray(entriesRes?.data)) {
+      setTimeEntries(entriesRes.data)
+    }
+  }
 
   useEffect(() => {
     try {
@@ -451,6 +569,22 @@ export default function App() {
                 successMessage={authSuccessMessage}
               />
             )
+          ) : activePage === 'Time Tracker' ? (
+            <TimeTracker
+              projects={projects}
+              tasks={tasks}
+              activeTimer={activeTimer}
+              timeEntries={timeEntries}
+              loading={timeEntriesLoading}
+              error={timeEntriesError}
+              onFetchTimeEntries={handleFetchTimeEntries}
+              onCreateManualEntry={handleCreateManualEntry}
+              onDeleteTimeEntry={handleDeleteTimeEntry}
+              onStartTimer={handleStartTimer}
+              onPauseTimer={handlePauseTimer}
+              onResumeTimer={handleResumeTimer}
+              onStopTimer={handleStopTimer}
+            />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <h2 className="text-lg font-semibold text-slate-800">
