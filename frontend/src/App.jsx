@@ -11,6 +11,11 @@ import Register from './pages/Register'
 import Tasks from './pages/Tasks'
 import TimeTracker from './pages/TimeTracker'
 import { api, setUnauthorizedHandler } from './services/api'
+import {
+  enqueueOfflineOperation,
+  readOfflineQueue,
+  replayOfflineQueue,
+} from './utils/offlineQueue'
 import { loadUserStorage, saveUserStorage } from './utils/storage'
 
 const loadSessionUser = () => {
@@ -47,6 +52,20 @@ export default function App() {
     sessionStorage.getItem('devtrack_token')
   )
   const [currentUser, setCurrentUser] = useState(() => loadSessionUser())
+  const currentUserId = currentUser?.id || null
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  )
+  const [offlineQueue, setOfflineQueue] = useState(() =>
+    readOfflineQueue(loadSessionUser()?.id)
+  )
+  const [isSyncingQueue, setIsSyncingQueue] = useState(false)
+  const activeSyncPromiseRef = useRef(null)
+  const currentUserIdRef = useRef(currentUserId)
+
+  useEffect(() => {
+    currentUserIdRef.current = currentUserId
+  }, [currentUserId])
   const [isAuthChecking, setIsAuthChecking] = useState(() =>
     Boolean(sessionStorage.getItem('devtrack_token'))
   )
@@ -60,8 +79,10 @@ export default function App() {
     localStorage.removeItem('devtrack_tasks')
     setToken(null)
     setCurrentUser(null)
+    currentUserIdRef.current = null
     setProjects([])
     setTasks([])
+    setOfflineQueue([])
     setTimeEntries([])
     setActiveTimer(null)
     setSelectedProject(null)
@@ -100,11 +121,112 @@ export default function App() {
       loadUserStorage('devtrack_projects', nextUser?.id, initialProjects)
     )
     setTasks(loadUserStorage('devtrack_tasks', nextUser?.id, initialTasks))
+    setOfflineQueue(readOfflineQueue(nextUser?.id))
     setSelectedProject(null)
     setToken(nextToken || null)
     setCurrentUser(nextUser)
+    currentUserIdRef.current = nextUser?.id || null
     setAuthSuccessMessage('')
     setActivePage('Dashboard')
+  }
+
+  const syncOfflineQueue = useCallback(async () => {
+    if (!token || !currentUserId) {
+      return { status: 'skipped', hasRemainingPending: false }
+    }
+
+    if (activeSyncPromiseRef.current?.userId === currentUserId) {
+      return activeSyncPromiseRef.current.promise
+    }
+
+    const capturedUserId = currentUserId
+    setIsSyncingQueue(true)
+
+    const syncPromise = (async () => {
+      try {
+        const result = await replayOfflineQueue({
+          userId: capturedUserId,
+          isAuthenticated: Boolean(token),
+          executor: async (op) => {
+            if (op.entity === 'project') {
+              if (op.action === 'create') return api.post('/projects', op.payload)
+              if (op.action === 'update') {
+                return api.patch(`/projects/${op.targetId}`, op.payload)
+              }
+              if (op.action === 'delete') {
+                return api.delete(`/projects/${op.targetId}`)
+              }
+            }
+            if (op.entity === 'task') {
+              if (op.action === 'create') return api.post('/tasks', op.payload)
+              if (op.action === 'update') {
+                return api.patch(`/tasks/${op.targetId}`, op.payload)
+              }
+              if (op.action === 'delete') {
+                return api.delete(`/tasks/${op.targetId}`)
+              }
+            }
+            throw new Error(
+              `Unsupported offline operation: ${op.entity}:${op.action}`
+            )
+          },
+        })
+
+        if (currentUserIdRef.current !== capturedUserId) {
+          return { ...result, hasRemainingPending: false }
+        }
+
+        const updatedQueue = readOfflineQueue(capturedUserId)
+        setOfflineQueue(updatedQueue)
+
+        return {
+          ...result,
+          hasRemainingPending: updatedQueue.some(
+            (item) => item.status !== 'failed'
+          ),
+        }
+      } finally {
+        if (activeSyncPromiseRef.current?.promise === syncPromise) {
+          activeSyncPromiseRef.current = null
+          setIsSyncingQueue(false)
+        }
+      }
+    })()
+
+    activeSyncPromiseRef.current = {
+      userId: capturedUserId,
+      promise: syncPromise,
+    }
+    return syncPromise
+  }, [token, currentUserId])
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true)
+      syncOfflineQueue()
+    }
+    const handleOffline = () => {
+      setIsOnline(false)
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [syncOfflineQueue])
+
+  const pendingOfflineCount = offlineQueue.filter(
+    (item) => item.status !== 'failed'
+  ).length
+  const failedOfflineCount = offlineQueue.filter(
+    (item) => item.status === 'failed'
+  ).length
+
+  const handleManualSync = async () => {
+    if (!isOnline || isSyncingQueue || pendingOfflineCount === 0) return
+    await syncOfflineQueue()
   }
 
   useEffect(() => {
@@ -113,6 +235,28 @@ export default function App() {
     }
 
     let isCancelled = false
+
+    const initializeUserData = async () => {
+      const userId = currentUser?.id
+      if (userId) {
+        const pendingBeforeFetch = readOfflineQueue(userId).some(
+          (item) => item.status !== 'failed'
+        )
+        if (pendingBeforeFetch) {
+          const syncRes = await syncOfflineQueue()
+          if (isCancelled) return
+          if (syncRes.hasRemainingPending) {
+            setProjectsLoading(false)
+            setTasksLoading(false)
+            setIsAuthChecking(false)
+            return
+          }
+        }
+      }
+
+      await Promise.all([fetchProjects(), fetchTasks()])
+      if (!isCancelled) setIsAuthChecking(false)
+    }
 
     const fetchProjects = async () => {
       setProjectsLoading(true)
@@ -156,14 +300,12 @@ export default function App() {
       }
     }
 
-    Promise.all([fetchProjects(), fetchTasks()]).finally(() => {
-      if (!isCancelled) setIsAuthChecking(false)
-    })
+    initializeUserData()
 
     return () => {
       isCancelled = true
     }
-  }, [token])
+  }, [token, currentUser?.id, syncOfflineQueue])
 
   useEffect(() => {
     if (!token || activePage !== 'Time Tracker') {
@@ -284,9 +426,26 @@ export default function App() {
     saveUserStorage('devtrack_tasks', currentUser.id, tasks)
   }, [tasks, currentUser?.id])
 
+  const queueOfflineChange = (operation, capturedUserId = currentUserId) => {
+    if (!capturedUserId || currentUserIdRef.current !== capturedUserId) {
+      return { status: 'stale_user' }
+    }
+    const { saved, queue } = enqueueOfflineOperation(capturedUserId, operation)
+    if (!saved) {
+      return { status: 'storage_error' }
+    }
+    if (currentUserIdRef.current !== capturedUserId) {
+      return { status: 'stale_user' }
+    }
+    setOfflineQueue(queue)
+    return { status: 'saved' }
+  }
+
   const handleAddProject = async (newProject) => {
+    const capturedUserId = currentUserId
     try {
       const result = await api.post('/projects', newProject)
+      if (currentUserIdRef.current !== capturedUserId) return
       if (!result.data) {
         setProjectsError('Failed to create project.')
         return
@@ -294,8 +453,24 @@ export default function App() {
       setProjects((prev) => [result.data, ...prev])
       setProjectsError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
-        setProjects((prev) => [newProject, ...prev])
+        const tempId = `temp-project-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'project',
+            action: 'create',
+            tempId,
+            payload: newProject,
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          setProjectsError('Unable to save offline project to local storage.')
+          return
+        }
+        setProjects((prev) => [{ ...newProject, id: tempId }, ...prev])
       } else {
         setProjectsError(err.message)
       }
@@ -303,16 +478,19 @@ export default function App() {
   }
 
   const handleEditProject = async (updatedProject) => {
+    const capturedUserId = currentUserId
+    const updatePayload = {
+      name: updatedProject.name,
+      description: updatedProject.description,
+      category: updatedProject.category,
+      status: updatedProject.status,
+      progress: updatedProject.progress,
+      startDate: updatedProject.startDate,
+      deadline: updatedProject.deadline,
+    }
     try {
-      const result = await api.patch(`/projects/${updatedProject.id}`, {
-        name: updatedProject.name,
-        description: updatedProject.description,
-        category: updatedProject.category,
-        status: updatedProject.status,
-        progress: updatedProject.progress,
-        startDate: updatedProject.startDate,
-        deadline: updatedProject.deadline,
-      })
+      const result = await api.patch(`/projects/${updatedProject.id}`, updatePayload)
+      if (currentUserIdRef.current !== capturedUserId) return
       if (!result.data) {
         throw new Error('Failed to update project.')
       }
@@ -324,7 +502,23 @@ export default function App() {
       setSelectedProject(result.data)
       setProjectsError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'project',
+            action: 'update',
+            targetId: updatedProject.id,
+            payload: updatePayload,
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          throw new Error(
+            'Unable to save offline project changes to local storage.'
+          )
+        }
         setProjects((prev) =>
           prev.map((project) =>
             project.id === updatedProject.id ? updatedProject : project
@@ -338,12 +532,15 @@ export default function App() {
   }
 
   const handleDeleteProject = async (projectId) => {
+    const capturedUserId = currentUserId
     try {
       await api.delete(`/projects/${projectId}`)
+      if (currentUserIdRef.current !== capturedUserId) return
       setProjects((prev) => prev.filter((project) => project.id !== projectId))
       setSelectedProject(null)
       setProjectsError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
         const hasLinkedTasks = tasks.some(
           (task) => String(task.projectId) === String(projectId)
@@ -351,6 +548,20 @@ export default function App() {
         if (hasLinkedTasks) {
           throw new Error(
             'Cannot delete project because it still has associated tasks.'
+          )
+        }
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'project',
+            action: 'delete',
+            targetId: projectId,
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          throw new Error(
+            'Unable to save offline project deletion to local storage.'
           )
         }
         setProjects((prev) =>
@@ -364,16 +575,33 @@ export default function App() {
   }
 
   const handleAddTask = async (newTask) => {
+    const capturedUserId = currentUserId
     try {
       const result = await api.post('/tasks', newTask)
+      if (currentUserIdRef.current !== capturedUserId) return
       if (!result.data) {
         throw new Error('Failed to create task.')
       }
       setTasks((prev) => [result.data, ...prev])
       setTasksError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
-        setTasks((prev) => [newTask, ...prev])
+        const tempId = `temp-task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'task',
+            action: 'create',
+            tempId,
+            payload: newTask,
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          throw new Error('Unable to save offline task to local storage.')
+        }
+        setTasks((prev) => [{ ...newTask, id: tempId }, ...prev])
       } else {
         throw err
       }
@@ -381,10 +609,12 @@ export default function App() {
   }
 
   const handleUpdateTask = async (taskId, updatedStatus) => {
+    const capturedUserId = currentUserId
     try {
       const result = await api.patch(`/tasks/${taskId}`, {
         status: updatedStatus,
       })
+      if (currentUserIdRef.current !== capturedUserId) return
       if (!result.data) {
         setTasksError('Failed to update task.')
         return
@@ -394,7 +624,22 @@ export default function App() {
       )
       setTasksError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'task',
+            action: 'update',
+            targetId: taskId,
+            payload: { status: updatedStatus },
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          setTasksError('Unable to save offline task update to local storage.')
+          return
+        }
         setTasks((prev) =>
           prev.map((task) =>
             task.id === taskId ? { ...task, status: updatedStatus } : task
@@ -407,15 +652,18 @@ export default function App() {
   }
 
   const handleEditTask = async (updatedTask) => {
+    const capturedUserId = currentUserId
+    const updatePayload = {
+      title: updatedTask.title,
+      description: updatedTask.description,
+      projectId: updatedTask.projectId,
+      priority: updatedTask.priority,
+      status: updatedTask.status,
+      dueDate: updatedTask.dueDate,
+    }
     try {
-      const result = await api.patch(`/tasks/${updatedTask.id}`, {
-        title: updatedTask.title,
-        description: updatedTask.description,
-        projectId: updatedTask.projectId,
-        priority: updatedTask.priority,
-        status: updatedTask.status,
-        dueDate: updatedTask.dueDate,
-      })
+      const result = await api.patch(`/tasks/${updatedTask.id}`, updatePayload)
+      if (currentUserIdRef.current !== capturedUserId) return
       if (!result.data) {
         throw new Error('Failed to edit task.')
       }
@@ -424,7 +672,23 @@ export default function App() {
       )
       setTasksError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'task',
+            action: 'update',
+            targetId: updatedTask.id,
+            payload: updatePayload,
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          throw new Error(
+            'Unable to save offline task changes to local storage.'
+          )
+        }
         setTasks((prev) =>
           prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
         )
@@ -435,12 +699,29 @@ export default function App() {
   }
 
   const handleDeleteTask = async (taskId) => {
+    const capturedUserId = currentUserId
     try {
       await api.delete(`/tasks/${taskId}`)
+      if (currentUserIdRef.current !== capturedUserId) return
       setTasks((prev) => prev.filter((task) => task.id !== taskId))
       setTasksError(null)
     } catch (err) {
+      if (currentUserIdRef.current !== capturedUserId) return
       if (err.isNetworkError) {
+        const queueResult = queueOfflineChange(
+          {
+            entity: 'task',
+            action: 'delete',
+            targetId: taskId,
+          },
+          capturedUserId
+        )
+        if (queueResult.status === 'stale_user') return
+        if (queueResult.status === 'storage_error') {
+          throw new Error(
+            'Unable to save offline task deletion to local storage.'
+          )
+        }
         setTasks((prev) => prev.filter((task) => task.id !== taskId))
       } else {
         throw err
@@ -493,6 +774,54 @@ export default function App() {
           onNavigate={setActivePage}
         />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {token &&
+            currentUserId &&
+            (!isOnline ||
+              pendingOfflineCount > 0 ||
+              failedOfflineCount > 0) && (
+              <div
+                role="status"
+                className={`mb-4 flex flex-col gap-3 rounded-lg border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${
+                  !isOnline
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : failedOfflineCount > 0
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                }`}
+              >
+                <div className="space-y-0.5">
+                  {!isOnline ? (
+                    <p className="font-medium">
+                      You are offline. Queued changes are saved locally and will
+                      synchronize when connectivity returns.
+                    </p>
+                  ) : (
+                    <p className="font-medium">
+                      Offline synchronization status
+                    </p>
+                  )}
+                  {(pendingOfflineCount > 0 || failedOfflineCount > 0) && (
+                    <p className="text-xs opacity-90">
+                      {pendingOfflineCount} pending{' '}
+                      {pendingOfflineCount === 1 ? 'operation' : 'operations'}
+                      {failedOfflineCount > 0 &&
+                        ` • ${failedOfflineCount} failed ${failedOfflineCount === 1 ? 'operation' : 'operations'}`}
+                    </p>
+                  )}
+                </div>
+
+                {isOnline && pendingOfflineCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleManualSync}
+                    disabled={!isOnline || isSyncingQueue}
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isSyncingQueue ? 'Syncing...' : 'Sync Now'}
+                  </button>
+                )}
+              </div>
+            )}
           {(projectsLoading || tasksLoading) && (
             <div className="mb-4 flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">
               <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-600" />
