@@ -11,6 +11,7 @@ import Register from './pages/Register'
 import Tasks from './pages/Tasks'
 import TimeTracker from './pages/TimeTracker'
 import { api, setUnauthorizedHandler } from './services/api'
+import { loadUserStorage, saveUserStorage } from './utils/storage'
 
 const loadSessionUser = () => {
   try {
@@ -21,27 +22,17 @@ const loadSessionUser = () => {
   }
 }
 
-const loadFromStorage = (key, fallback) => {
-  try {
-    const saved = localStorage.getItem(key)
-    if (!saved) return fallback
-    const parsed = JSON.parse(saved)
-    return Array.isArray(parsed) ? parsed : fallback
-  } catch {
-    return fallback
-  }
-}
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [projects, setProjects] = useState(() =>
-    loadFromStorage('devtrack_projects', initialProjects)
+    loadUserStorage('devtrack_projects', loadSessionUser()?.id, initialProjects)
   )
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState(null)
   const [tasks, setTasks] = useState(() =>
-    loadFromStorage('devtrack_tasks', initialTasks)
+    loadUserStorage('devtrack_tasks', loadSessionUser()?.id, initialTasks)
   )
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState(null)
@@ -105,6 +96,11 @@ export default function App() {
       sessionStorage.setItem('devtrack_user', JSON.stringify(nextUser))
     }
 
+    setProjects(
+      loadUserStorage('devtrack_projects', nextUser?.id, initialProjects)
+    )
+    setTasks(loadUserStorage('devtrack_tasks', nextUser?.id, initialTasks))
+    setSelectedProject(null)
     setToken(nextToken || null)
     setCurrentUser(nextUser)
     setAuthSuccessMessage('')
@@ -279,20 +275,14 @@ export default function App() {
   }
 
   useEffect(() => {
-    try {
-      localStorage.setItem('devtrack_projects', JSON.stringify(projects))
-    } catch {
-      // Ignore storage errors
-    }
-  }, [projects])
+    if (!currentUser?.id) return
+    saveUserStorage('devtrack_projects', currentUser.id, projects)
+  }, [projects, currentUser?.id])
 
   useEffect(() => {
-    try {
-      localStorage.setItem('devtrack_tasks', JSON.stringify(tasks))
-    } catch {
-      // Ignore storage errors
-    }
-  }, [tasks])
+    if (!currentUser?.id) return
+    saveUserStorage('devtrack_tasks', currentUser.id, tasks)
+  }, [tasks, currentUser?.id])
 
   const handleAddProject = async (newProject) => {
     try {
