@@ -25,12 +25,7 @@ export default function Projects({
             Browse and track progress across all your active and completed
             projects.
           </p>
-          <CreateProjectModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onAddProject={onAddProject}
-      />
-    </div>
+        </div>
 
         <div className="flex items-center gap-3 self-start sm:self-auto">
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
@@ -44,12 +39,7 @@ export default function Projects({
             + Create Project
           </button>
         </div>
-        <CreateProjectModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onAddProject={onAddProject}
-      />
-    </div>
+      </div>
 
       <div className="sm:hidden">
         <input
@@ -59,12 +49,7 @@ export default function Projects({
           placeholder="Search projects..."
           className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
         />
-        <CreateProjectModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onAddProject={onAddProject}
-      />
-    </div>
+      </div>
 
       {filteredProjects.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -75,12 +60,7 @@ export default function Projects({
               onClick={() => onSelectProject?.(project)}
             />
           ))}
-          <CreateProjectModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onAddProject={onAddProject}
-      />
-    </div>
+        </div>
       ) : (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="text-sm font-medium text-slate-700">
@@ -89,12 +69,7 @@ export default function Projects({
           <p className="mt-1 text-xs text-slate-400">
             Try searching with a different keyword.
           </p>
-          <CreateProjectModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onAddProject={onAddProject}
-      />
-    </div>
+        </div>
       )}
       <CreateProjectModal
         isOpen={isCreateOpen}
