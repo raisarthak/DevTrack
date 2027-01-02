@@ -24,7 +24,9 @@ CREATE TABLE projects (
   tasks_remaining INTEGER DEFAULT 0,
   start_date DATE,
   deadline DATE,
-  updated TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+  updated TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  idempotency_key VARCHAR(100),
+  idempotency_hash VARCHAR(64)
 );
 
 -- Tasks table: stores tasks associated with a project
@@ -38,7 +40,9 @@ CREATE TABLE tasks (
   priority VARCHAR(50) NOT NULL,
   status VARCHAR(50) NOT NULL,
   due_date DATE,
-  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  idempotency_key VARCHAR(100),
+  idempotency_hash VARCHAR(64)
 );
 
 -- Index to speed up queries filtering or joining projects by user_id
@@ -46,6 +50,15 @@ CREATE INDEX idx_projects_user_id ON projects(user_id);
 
 -- Index to speed up queries filtering or joining tasks by project_id
 CREATE INDEX idx_tasks_project_id ON tasks(project_id);
+
+-- Partial unique indexes for idempotent create operations
+CREATE UNIQUE INDEX idx_projects_user_idempotency_key
+  ON projects(user_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
+
+CREATE UNIQUE INDEX idx_tasks_project_idempotency_key
+  ON tasks(project_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 -- Time Entries table: stores timer and manual time tracking logs
 CREATE TABLE time_entries (

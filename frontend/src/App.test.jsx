@@ -329,4 +329,95 @@ describe('App offline queue integration', () => {
       'Offline Proj'
     )
   })
+
+  it('clears Verifying session and preserves cached data if initial queue replay rejects', async () => {
+    setAuthenticatedSession({ id: 'user-err', name: 'Err User' })
+    localStorage.setItem(
+      'devtrack_projects_user-err',
+      JSON.stringify([{ id: 'cached-1', name: 'Cached Project' }])
+    )
+    mockOfflineQueue.readOfflineQueue.mockReturnValue([
+      { id: 'op-1', status: 'pending' },
+    ])
+    mockOfflineQueue.replayOfflineQueue.mockRejectedValueOnce(
+      new Error('Unexpected replay failure')
+    )
+
+    render(<App />)
+
+    expect(await screen.findByTestId('dashboard-page')).toBeInTheDocument()
+    expect(screen.queryByText(/Verifying session\.\.\./i)).not.toBeInTheDocument()
+    expect(screen.getByTestId('project-names').textContent).toContain(
+      'Cached Project'
+    )
+    expect(screen.getByText('Unexpected replay failure')).toBeInTheDocument()
+  })
+
+  it('passes X-Idempotency-Key for replayed project and task creates', async () => {
+    setAuthenticatedSession({ id: 'user-idem', name: 'Idem User' })
+    mockOfflineQueue.readOfflineQueue
+      .mockReturnValueOnce([{ id: 'op-proj-1', status: 'pending' }])
+      .mockReturnValueOnce([])
+      .mockReturnValue([{ id: 'op-proj-1', status: 'pending' }])
+
+    mockApi.post.mockResolvedValue({ data: { id: 'srv-1' } })
+    mockOfflineQueue.replayOfflineQueue.mockImplementationOnce(
+      async ({ executor }) => {
+        await executor({
+          id: 'op-proj-1',
+          entity: 'project',
+          action: 'create',
+          payload: { name: 'P1' },
+        })
+        await executor({
+          id: 'op-task-1',
+          entity: 'task',
+          action: 'create',
+          payload: { title: 'T1', projectId: 'srv-1' },
+        })
+        return { status: 'completed', processed: 2, failed: 0, remaining: 0 }
+      }
+    )
+
+    render(<App />)
+    await screen.findByTestId('dashboard-page')
+
+    fireEvent.click(screen.getByRole('button', { name: /Sync Now/i }))
+
+    await waitFor(() => {
+      expect(mockApi.post).toHaveBeenCalledWith(
+        '/projects',
+        { name: 'P1' },
+        { headers: { 'X-Idempotency-Key': 'op-proj-1' } }
+      )
+      expect(mockApi.post).toHaveBeenCalledWith(
+        '/tasks',
+        { title: 'T1', projectId: 'srv-1' },
+        { headers: { 'X-Idempotency-Key': 'op-task-1' } }
+      )
+    })
+  })
+
+  it('does not send X-Idempotency-Key for normal online project creation', async () => {
+    setAuthenticatedSession({ id: 'user-online', name: 'Online User' })
+    mockApi.post.mockResolvedValueOnce({
+      data: { id: 'srv-online-1', name: 'Offline Proj' },
+    })
+
+    render(<App />)
+    await screen.findByTestId('dashboard-page')
+
+    fireEvent.click(screen.getByRole('button', { name: /Go Projects/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Add Project/i }))
+
+    await waitFor(() => {
+      expect(mockApi.post).toHaveBeenCalledTimes(1)
+    })
+    expect(mockApi.post.mock.calls[0]).toHaveLength(2)
+    expect(mockApi.post).toHaveBeenCalledWith('/projects', {
+      name: 'Offline Proj',
+      category: 'Web',
+      status: 'In Progress',
+    })
+  })
 })

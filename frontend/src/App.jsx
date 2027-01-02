@@ -149,7 +149,11 @@ export default function App() {
           isAuthenticated: Boolean(token),
           executor: async (op) => {
             if (op.entity === 'project') {
-              if (op.action === 'create') return api.post('/projects', op.payload)
+              if (op.action === 'create') {
+                return api.post('/projects', op.payload, {
+                  headers: { 'X-Idempotency-Key': op.id },
+                })
+              }
               if (op.action === 'update') {
                 return api.patch(`/projects/${op.targetId}`, op.payload)
               }
@@ -158,7 +162,11 @@ export default function App() {
               }
             }
             if (op.entity === 'task') {
-              if (op.action === 'create') return api.post('/tasks', op.payload)
+              if (op.action === 'create') {
+                return api.post('/tasks', op.payload, {
+                  headers: { 'X-Idempotency-Key': op.id },
+                })
+              }
               if (op.action === 'update') {
                 return api.patch(`/tasks/${op.targetId}`, op.payload)
               }
@@ -237,25 +245,35 @@ export default function App() {
     let isCancelled = false
 
     const initializeUserData = async () => {
-      const userId = currentUser?.id
-      if (userId) {
-        const pendingBeforeFetch = readOfflineQueue(userId).some(
-          (item) => item.status !== 'failed'
-        )
-        if (pendingBeforeFetch) {
-          const syncRes = await syncOfflineQueue()
-          if (isCancelled) return
-          if (syncRes.hasRemainingPending) {
-            setProjectsLoading(false)
-            setTasksLoading(false)
-            setIsAuthChecking(false)
-            return
+      try {
+        const userId = currentUser?.id
+        if (userId) {
+          const pendingBeforeFetch = readOfflineQueue(userId).some(
+            (item) => item.status !== 'failed'
+          )
+          if (pendingBeforeFetch) {
+            const syncRes = await syncOfflineQueue()
+            if (isCancelled) return
+            if (syncRes.hasRemainingPending) {
+              setProjectsLoading(false)
+              setTasksLoading(false)
+              return
+            }
           }
         }
-      }
 
-      await Promise.all([fetchProjects(), fetchTasks()])
-      if (!isCancelled) setIsAuthChecking(false)
+        await Promise.all([fetchProjects(), fetchTasks()])
+      } catch (err) {
+        if (!isCancelled) {
+          setProjectsError(
+            err?.message || 'Failed to synchronize offline changes.'
+          )
+          setProjectsLoading(false)
+          setTasksLoading(false)
+        }
+      } finally {
+        if (!isCancelled) setIsAuthChecking(false)
+      }
     }
 
     const fetchProjects = async () => {

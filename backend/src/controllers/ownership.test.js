@@ -121,6 +121,7 @@ describe('user data ownership', () => {
     await createTask(
       {
         user: { id: USER_A },
+        headers: { 'x-idempotency-key': 'op-unowned-task-1' },
         body: {
           title: 'Unauthorized Task',
           projectId: PROJ_1,

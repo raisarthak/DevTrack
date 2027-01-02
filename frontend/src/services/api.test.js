@@ -202,4 +202,26 @@ describe('api service', () => {
     expect(fetchMock.mock.calls[3][0]).toContain('/time-entries/e1')
     expect(fetchMock.mock.calls[3][1].method).toBe('DELETE')
   })
+
+  it('forwards optional headers like X-Idempotency-Key in api.post while preserving Auth and Content-Type', async () => {
+    sessionStorage.setItem('devtrack_token', 'jwt-abc')
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ success: true, data: { id: 'p-1' } }),
+    })
+    globalThis.fetch = fetchMock
+
+    await api.post(
+      '/projects',
+      { name: 'Test' },
+      { headers: { 'X-Idempotency-Key': 'op-123' } }
+    )
+
+    const [, config] = fetchMock.mock.calls[0]
+    expect(config.method).toBe('POST')
+    expect(config.headers['Content-Type']).toBe('application/json')
+    expect(config.headers.Authorization).toBe('Bearer jwt-abc')
+    expect(config.headers['X-Idempotency-Key']).toBe('op-123')
+  })
 })

@@ -2,6 +2,10 @@ import { pool } from '../config/db.js'
 import { projects } from '../data/projects.js'
 import { tasks } from '../data/tasks.js'
 import {
+  hashIdempotencyPayload,
+  parseIdempotencyKey,
+} from '../utils/idempotency.js'
+import {
   isNonEmptyString,
   isValidDate,
   isValidUUID,
@@ -43,6 +47,16 @@ export const getTasks = async (req, res, next) => {
 }
 
 export const createTask = async (req, res, next) => {
+  const { key: idempotencyKey, error: idempotencyError } =
+    parseIdempotencyKey(req)
+  if (idempotencyError) {
+    return res.status(400).json({
+      success: false,
+      message: idempotencyError,
+      data: null,
+    })
+  }
+
   const {
     title,
     description = '',
@@ -100,36 +114,132 @@ export const createTask = async (req, res, next) => {
       })
     }
 
-    const result = await pool.query(
-      `
-      INSERT INTO tasks (
-        title,
-        description,
-        project_id,
-        priority,
-        status,
-        due_date
+    const trimmedTitle = title.trim()
+    const trimmedDescription =
+      typeof description === 'string' ? description.trim() : ''
+    const idempotencyHash = idempotencyKey
+      ? hashIdempotencyPayload({
+          title: trimmedTitle,
+          description: trimmedDescription,
+          projectId,
+          priority,
+          status,
+          dueDate,
+        })
+      : null
+
+    const result = idempotencyKey
+      ? await pool.query(
+          `
+          INSERT INTO tasks (
+            title,
+            description,
+            project_id,
+            priority,
+            status,
+            due_date,
+            idempotency_key,
+            idempotency_hash
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          ON CONFLICT (project_id, idempotency_key)
+          WHERE idempotency_key IS NOT NULL
+          DO NOTHING
+          RETURNING
+            id,
+            title,
+            description,
+            project_id AS "projectId",
+            priority,
+            status,
+            TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
+            TO_CHAR(created_at, 'YYYY-MM-DD') AS "createdAt"
+          `,
+          [
+            trimmedTitle,
+            trimmedDescription,
+            projectId,
+            priority,
+            status,
+            dueDate,
+            idempotencyKey,
+            idempotencyHash,
+          ]
+        )
+      : await pool.query(
+          `
+          INSERT INTO tasks (
+            title,
+            description,
+            project_id,
+            priority,
+            status,
+            due_date
+          )
+          VALUES ($1, $2, $3, $4, $5, $6)
+          RETURNING
+            id,
+            title,
+            description,
+            project_id AS "projectId",
+            priority,
+            status,
+            TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
+            TO_CHAR(created_at, 'YYYY-MM-DD') AS "createdAt"
+          `,
+          [
+            trimmedTitle,
+            trimmedDescription,
+            projectId,
+            priority,
+            status,
+            dueDate,
+          ]
+        )
+
+    if (idempotencyKey && result.rows.length === 0) {
+      const existingResult = await pool.query(
+        `
+        SELECT
+          id,
+          title,
+          description,
+          project_id AS "projectId",
+          priority,
+          status,
+          TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
+          TO_CHAR(created_at, 'YYYY-MM-DD') AS "createdAt",
+          idempotency_hash AS "idempotencyHash"
+        FROM tasks
+        WHERE project_id = $1 AND idempotency_key = $2
+        `,
+        [projectId, idempotencyKey]
       )
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING
-        id,
-        title,
-        description,
-        project_id AS "projectId",
-        priority,
-        status,
-        TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
-        TO_CHAR(created_at, 'YYYY-MM-DD') AS "createdAt"
-      `,
-      [
-        title.trim(),
-        typeof description === 'string' ? description.trim() : '',
-        projectId,
-        priority,
-        status,
-        dueDate,
-      ]
-    )
+
+      const existing = existingResult.rows[0]
+      if (!existing) {
+        return res.status(409).json({
+          success: false,
+          message: 'Idempotency conflict while creating task.',
+          data: null,
+        })
+      }
+
+      if (existing.idempotencyHash !== idempotencyHash) {
+        return res.status(409).json({
+          success: false,
+          message: 'Idempotency key already used with a different payload.',
+          data: null,
+        })
+      }
+
+      const { idempotencyHash: _hash, ...taskData } = existing
+      return res.status(200).json({
+        success: true,
+        message: 'Task already created.',
+        data: taskData,
+      })
+    }
 
     return res.status(201).json({
       success: true,
